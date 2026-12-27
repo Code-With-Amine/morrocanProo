@@ -21,7 +21,8 @@ const POS = { G: 'حارس', D: 'مدافع', M: 'وسط', F: 'مهاجم' };
 const S = { matches: [], players: [], countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
 async function pull() {
   // قيم يحدّثها صاحب الموقع بيده في values.json وتسبق قيم المجموعة
-  const hand = await fetch('values.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => ({}));
+  const read = f => fetch(f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  const hand = Object.assign({}, ...await Promise.all(['values.json', 'data/values.json'].map(read)));
   const j = f => fetch(`data/${f}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
   const [m, p, n, c, ch, lg, tl, ar, mk] = await Promise.all(['matches', 'players', 'articles', 'countries', 'channels', 'leagues', 'talents', 'arab', 'market'].map(j));
   if (m) { S.matches = m.events.filter(x => x.tv?.length); S.updated = m.updated; }
@@ -103,8 +104,8 @@ const row = m => `<tr id="m${esc(m.id)}" class="${isLive(m) ? 'on' : ''}"><td cl
 <td class="mt"><div class="when"><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span><span>${D.format(new Date(m.date))}${m.state === 'pre' ? '' : `، ${T.format(new Date(m.date))}`}</span></div>${score(m, m.home)}${score(m, m.away)}</td><td class="ch">${tv(m)}</td></tr>`;
 const ago = d => { const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? `قبل ${Math.max(1, Math.round(h * 60))} د` : h < 24 ? `قبل ${Math.round(h)} س` : DS.format(new Date(d)); };
 const hot = n => n.hot && Date.now() - new Date(n.date) < 6 * 36e5;
-const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.logo || '') ? n.logo : 'img/icon-512.png';
-const picKind = n => n.pic?.f ? '' : 'crest-pic';
+const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.img || '') ? n.img : /^https:\/\//.test(n.logo || '') ? n.logo : 'img/icon-512.png';
+const picKind = n => n.pic?.f || n.img ? '' : 'crest-pic';
 const href = n => `#/story/${encodeURIComponent(n.id)}`;
 const lead = t => { const p = String(t || '').split(/\n+/)[0]; return p.length > 180 ? `${p.slice(0, 180).replace(/\s+\S*$/, '')}…` : p; };
 function story(n, short) {
@@ -136,6 +137,7 @@ function daily() {
   return S.moment.find(n => new Date(n.date) <= t) || S.moment[S.moment.length - 1];
 }
 const media = n => /^[\w-]{11}$/.test(n.video || '') ? `<iframe class="vid" src="https://www.youtube-nocookie.com/embed/${n.video}" title="${esc(n.title)}" loading="lazy" allowfullscreen></iframe>`
+  : n.img ? `<img class="shot" src="${url(n.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
   : n.pic?.f ? `<a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f)}" target="_blank" rel="noopener" title="المصور والرخصة"><img class="shot" src="${esc(file(n.pic.f, 960))}" alt="" loading="lazy"></a>` : '';
 const feature = n => `<article class="feature">${media(n)}<h3><a href="${href(n)}">${esc(n.title)}</a></h3><p>${esc(lead(n.text))}</p><small>${D.format(new Date(n.date))}</small></article>`;
 
@@ -189,7 +191,7 @@ ${list.length ? `<table><thead><tr><th>الدوري</th><th>اللاعبون ا�
   story(id) {
     const n = S.all.find(n => String(n.id) === id); if (!n) return none('هذا الخبر غير موجود. <a class="link" href="#/">العودة إلى الرئيسية</a>');
     return `<article class="story"><h1>${esc(n.title)}</h1><div class="by"><span>${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</span><span>${CAT[n.cat] || ''}</span>${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
-${/^[\w-]{11}$/.test(n.video || '') ? media(n) : n.pic?.f ? `<figure><img src="${esc(file(n.pic.f, 960))}" alt=""><figcaption>الصورة من <a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f)}">Wikimedia Commons (المصور والرخصة)</a></figcaption></figure>` : ''}
+${/^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img src="${esc(file(n.pic.f, 960))}" alt=""><figcaption>الصورة من <a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f)}">Wikimedia Commons (المصور والرخصة)</a></figcaption></figure>` : ''}
 ${String(n.text).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}
 ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${x.url ? `<a class="link" target="_blank" rel="noopener" href="${url(x.url)}">${esc(x.name)}</a>` : esc(x.name)}</li>`).join('')}</ul>` : ''}</article>`;
   },

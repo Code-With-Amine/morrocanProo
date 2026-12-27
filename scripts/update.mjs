@@ -4,6 +4,7 @@ import { COUNTRIES, LEAGUES, CUPS, tvPage } from '../config/leagues.mjs';
 import { LABELS, issues, hasRepo } from './issues.mjs';
 import { SECTIONS } from '../site/sections.js';
 import { autoNews } from './autonews.mjs';
+import { readSheet } from './sheet.mjs';
 import { arabLeagues, market } from './extra.mjs';
 import { LGS, COMPS } from '../site/hub.js';
 import { AR_NAMES, AR_TEAMS } from '../config/names.mjs';
@@ -290,7 +291,15 @@ const before = (await load('articles.json', { list: [] })).list;
 const auto = await autoNews({ get, api: API, now, matches, arab: await load('arab.json', {}), old: before, problems });
 await findPhotos(auto.flatMap(a => [a.player, a.star, ...a.cands || []]));
 for (const a of auto) { const f = [a.player, a.star, ...a.cands || []].map(n => photos[n]).find(Boolean); a.pic = f ? { f } : null; }
-const list = [...await published(store.players, before.filter(a => !a.auto)), ...auto].sort((a, b) => b.date.localeCompare(a.date));
+// قاعدة بيانات صاحب الموقع في Google Sheets؛ عند تعذر قراءتها يبقى آخر ما قُرئ
+let sheet = before.filter(a => a.sheet);
+if (process.env.SHEET_ID) {
+  try {
+    const s = await readSheet(process.env.SHEET_ID, now);
+    sheet = s.news; await save('values.json', s.values);
+  } catch (e) { problems.push(`sheet: ${e.message}`); }
+}
+const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet)), ...auto, ...sheet].sort((a, b) => b.date.localeCompare(a.date));
 await save('players.json', store);
 // ترتيب الدوريات العربية كل 6 ساعات، وقيم اللاعبين مرة في الأسبوع
 const stale = (k, hours) => FORCE || !meta[k] || +now - new Date(meta[k]) > hours * 36e5;
