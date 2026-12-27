@@ -103,7 +103,7 @@ const row = m => `<tr id="m${esc(m.id)}" class="${isLive(m) ? 'on' : ''}"><td cl
 <td class="mt"><div class="when"><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span><span>${D.format(new Date(m.date))}${m.state === 'pre' ? '' : `، ${T.format(new Date(m.date))}`}</span></div>${score(m, m.home)}${score(m, m.away)}</td><td class="ch">${tv(m)}</td></tr>`;
 const ago = d => { const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? `قبل ${Math.max(1, Math.round(h * 60))} د` : h < 24 ? `قبل ${Math.round(h)} س` : DS.format(new Date(d)); };
 const hot = n => n.hot && Date.now() - new Date(n.date) < 6 * 36e5;
-const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.logo || '') ? n.logo : 'logo.svg';
+const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.logo || '') ? n.logo : 'img/icon-512.png';
 const picKind = n => n.pic?.f ? '' : 'crest-pic';
 const href = n => `#/story/${encodeURIComponent(n.id)}`;
 const lead = t => { const p = String(t || '').split(/\n+/)[0]; return p.length > 180 ? `${p.slice(0, 180).replace(/\s+\S*$/, '')}…` : p; };
@@ -301,7 +301,7 @@ function render(keep) {
   if (five.length && tk.dataset.k !== k) { tk.dataset.k = k; const l = (h) => five.map(n => `<a ${h ? 'aria-hidden="true" tabindex="-1"' : ''} class="${hot(n) ? 'hot' : ''}" href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a>`).join(''); tk.innerHTML = `<b>آخر الأخبار</b><div class="belt"><div class="run">${l()}${l(1)}</div></div>`; }
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
-  if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'logo.svg'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
+  if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'img/icon-512.png'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
 addEventListener('hashchange', () => { S.shown = 30; if (!location.hash.startsWith('#/matches/')) S.jump = null; const y = scrollY; render(); if (/^#\/(lnews|fifa|market\/arab~|league\/[a-z]+~)/.test(location.hash)) scrollTo(0, y); else if (!S.jump) scrollTo(0, 0); });
 // ---------- الكاروسيل ----------
 let rest = 0; // بعد أي لمسة من الزائر نتوقف عن التمرير الآلي 20 ثانية
@@ -342,3 +342,4 @@ setInterval(() => {
 await pull(); render(); live(); lineups().then(() => render(true));
 setInterval(live, 3e4);
 setInterval(async () => { if (document.hidden) return; await pull(); await live(); await lineups(); render(true); }, 5 * 6e4);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
