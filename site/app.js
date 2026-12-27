@@ -164,7 +164,7 @@ ${list.length ? `<table><thead><tr><th>الدوري</th><th>اللاعبون ا�
 ${n.pic?.f ? `<figure><img src="${esc(file(n.pic.f, 960))}" alt=""><figcaption>الصورة من <a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f)}">Wikimedia Commons (المصور والرخصة)</a></figcaption></figure>` : ''}
 ${String(n.text).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}
 ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li><a class="link" target="_blank" rel="noopener" href="${url(x.url)}">${esc(x.name)}</a></li>`).join('')}</ul>` : ''}
-<p class="note">أُعدّ هذا الخبر بمساعدة الذكاء الاصطناعي، وراجعه محرر الموقع قبل نشره.</p></article>`;
+<p class="note">أُعدّ هذا الخبر بمساعدة الذكاء الاصطناعي${n.reviewed ? '، وراجعه محرر الموقع قبل نشره' : ''}.</p></article>`;
   },
   world: () => `<div class="page"><h1>كرة القدم العالمية</h1><p>آخر الأخبار وأرشيفها.</p></div>${feed(S.world)}`,
 };
@@ -235,8 +235,18 @@ main.addEventListener('click', e => {
   const sel = ['day', 'cat', 'cont'].find(k => b.dataset[k]); render(); if (sel) main.querySelector(`[data-${sel}="${b.dataset[sel]}"]`)?.focus();
 });
 main.addEventListener('input', e => { if (e.target.matches('.find')) { S.q = e.target.value; $('#found').innerHTML = found(S.countries); } });
-const HERO = [["hakimi", "أشرف حكيمي", "FC Salzburg gegen Paris Saint-Germain UEFA Champions League 58.jpg", "Werner100359", "CC BY-SA 4.0"], ["brahim", "إبراهيم دياز", "Brahim Diaz France v Morocco 9 July 2026-107.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["saibari", "إسماعيل الصيباري", "Ismael Saibari Morocco v Norway 7 June 2026-162 (cropped).jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["mazraoui", "نصير مزراوي", "Noussair Mazraoui Brazil V Morocco 13 June 2026-98.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["bouaddi", "أيوب بوعدي", "Ayyoub Bouaddi Brazil V Morocco 13 June 2026-164.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["bounou", "ياسين بونو", "Yassine Bounou Brazil V Morocco 13 June 2026-169.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["khannouss", "بلال الخنوس", "Bilal El Khannouss Brazil V Morocco 13 June 2026-91.jpg", "Bryan Berlin", "CC BY-SA 4.0"]];
-$('#mast .crew').innerHTML = HERO.map(([k, n]) => `<img src="img/${k}.webp" alt="${n}">`).join('');
+const HERO = [["hakimi", "أشرف حكيمي", "FC Salzburg gegen Paris Saint-Germain UEFA Champions League 58.jpg", "Werner100359", "CC BY-SA 4.0"], ["brahim", "إبراهيم دياز", "Brahim Diaz France v Morocco 9 July 2026-107.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["aguerd", "نايف أكرد", "Nayef Aguerd vs Niger, 5 Sept 2025.jpg", "Laloumance", "CC BY 4.0"], ["mazraoui", "نصير مزراوي", "Noussair Mazraoui Brazil V Morocco 13 June 2026-98.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["bouaddi", "أيوب بوعدي", "Ayyoub Bouaddi Brazil V Morocco 13 June 2026-164.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["bounou", "ياسين بونو", "Yassine Bounou Brazil V Morocco 13 June 2026-169.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["khannouss", "بلال الخنوس", "Bilal El Khannouss Brazil V Morocco 13 June 2026-91.jpg", "Bryan Berlin", "CC BY-SA 4.0"]];
+// البانر: كل 3 ثوانٍ تذوب صورة خانة واحدة في صورة لاعب غير ظاهر
+const crew = $('#mast .crew'), shot = ([k, n]) => `<img src="img/${k}.webp" alt="${n}">`;
+crew.innerHTML = HERO.slice(0, 5).map(h => `<div class="slot">${shot(h)}</div>`).join('');
+const waiting = HERO.slice(5); let turn = 0;
+setInterval(() => {
+  if (document.hidden || $('#mast').hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const shown = [...crew.children].filter(s => s.offsetWidth), slot = shown[(turn++ * 2) % shown.length]; if (!slot) return;
+  const old = slot.lastElementChild, next = waiting.shift(); waiting.push(HERO.find(h => old.src.endsWith(`/${h[0]}.webp`)));
+  slot.insertAdjacentHTML('beforeend', shot(next)); const img = slot.lastElementChild; img.className = 'enter';
+  img.decode().catch(() => {}).then(() => { img.classList.remove('enter'); setTimeout(() => old.remove(), 1500); });
+}, 3000);
 await pull(); render(); live(); lineups().then(() => render(true));
 setInterval(live, 3e4);
 setInterval(async () => { if (document.hidden) return; await pull(); await live(); await lineups(); render(true); }, 5 * 6e4);

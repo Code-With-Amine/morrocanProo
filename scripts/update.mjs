@@ -231,7 +231,7 @@ async function published(players, old) {
     await findPhotos(list.map(i => i.meta.player || i.meta.person));
     return list.map(({ number, title, text, meta, closed_at }) => {
       const f = photos[meta.player] || photos[meta.person];
-      return { id: number, title, text, date: meta.publishedAt || closed_at, section: meta.section === 'ma' ? 'ma' : 'world', cat: meta.category || 'general', hot: !!meta.urgent,
+      return { id: number, title, text, date: meta.publishedAt || closed_at, section: meta.section === 'ma' ? 'ma' : 'world', cat: meta.category || 'general', hot: !!meta.urgent, reviewed: !!meta.publishedAt,
         player: meta.player || null, playerAr: meta.player ? ar(meta.player) : null, sources: (meta.sources || []).map(x => ({ name: x.name, url: x.url })), pic: f ? { f } : null };
     }).sort((a, b) => b.date.localeCompare(a.date));
   } catch (e) { problems.push(`articles: ${e.message}`); return old; }
