@@ -97,6 +97,8 @@ async function sparql(q) {
   }
   throw new Error(errs.join(' | '));
 }
+// الدوريات الخمسة الكبرى مغطاة كاملة من ESPN، ونتائج ويكي بيانات فيها غالباً لاعبون يمثلون منتخبات أخرى
+const BIG5 = ['Q9448', 'Q13394', 'Q324867', 'Q15804', 'Q82595'];
 async function wikidata() {
   const rows = await sparql(`SELECT ?p ?t ?iso ?start WHERE {
  ?p wdt:P27 wd:Q1028 . ?p wdt:P106 wd:Q937857 . ?p wdt:P21 wd:Q6581097 . ?p p:P54 ?s . ?s ps:P54 ?t . ?s pq:P580 ?start .
@@ -112,8 +114,8 @@ async function wikidata() {
   for (const b of rows) {
     const id = qid(b.p.value), t = qid(b.t.value), P = label[id] || {}, T = label[t] || {}, L = label[league[t]] || {}, iso = b.iso.value.toLowerCase();
     const name = P.en || P.fr || P.ar, team = T.en || T.fr || T.ar;
-    if (seen.has(id) || !name || !team) continue;
-    if (P.ar) names[name] ||= P.ar;
+    if (seen.has(id) || !name || !team || BIG5.includes(league[t])) continue;
+    if (P.ar) names[name] = P.ar.replace(/_/g, ' ');
     if (T.ar) names[team] ||= T.ar;
     seen.set(id, { id, name, team, teamId: 'wd' + t, logo: '', slug: null, league: L.ar || L.en || 'دوري غير محدد', cc: iso === 'gb' ? 'gb-eng' : iso, tier: 0, pos: '', age: null, injured: false, src: 'wikidata', since: b.start.value.slice(0, 10) });
   }
