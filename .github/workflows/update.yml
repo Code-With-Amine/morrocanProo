@@ -5,14 +5,18 @@ on:
   workflow_dispatch:
     inputs:
       full: { description: 'إعادة جلب كل اللاعبين', type: boolean, default: true }
+  issues:
+    types: [labeled, unlabeled]
   push:
     branches: [main]
     paths-ignore: ['heartbeat.txt', 'README.md']
 permissions:
   contents: write
+  issues: read
 concurrency: { group: site, cancel-in-progress: false }
 jobs:
   update:
+    if: github.event_name != 'issues' || github.event.label.name == 'منشور'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -22,14 +26,14 @@ jobs:
       - name: استرجاع آخر البيانات المنشورة
         run: |
           if git fetch --depth=1 origin gh-pages; then
-            for f in players matches news names meta logos photos; do
+            for f in players matches articles names meta logos photos; do
               git show FETCH_HEAD:data/$f.json > /tmp/f.json 2>/dev/null && cp /tmp/f.json site/data/$f.json || true
             done
           fi
-      - name: جلب المباريات والأخبار
+      - name: جلب المباريات ونشر الأخبار المعتمدة
         env:
           FULL: ${{ inputs.full && '1' || '0' }}
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/update.mjs
       - name: نشر
         run: |

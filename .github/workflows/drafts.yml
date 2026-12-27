@@ -1,0 +1,30 @@
+name: كتابة المسودات
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency: { group: drafts, cancel-in-progress: false }
+jobs:
+  drafts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: استرجاع بيانات اللاعبين والمباريات
+        run: |
+          if git fetch --depth=1 origin gh-pages; then
+            for f in players matches; do
+              git show FETCH_HEAD:data/$f.json > site/data/$f.json || rm -f site/data/$f.json
+            done
+          fi
+      - name: التجميع والتحرير
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/newsroom.mjs

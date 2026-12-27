@@ -1,12 +1,11 @@
-// يجلب اللاعبين والمباريات والأخبار ويكتبها في DATA_DIR. بدون أي مكتبة خارجية.
+// يجلب اللاعبين والمباريات والأخبار المعتمدة ويكتبها في DATA_DIR. بدون أي مكتبة خارجية.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
 import { COUNTRIES, LEAGUES, CUPS, tvPage } from '../config/leagues.mjs';
-import { AR_NAMES, AR_TEAMS, STRONG } from '../config/names.mjs';
+import { LABELS, issues, hasRepo } from './issues.mjs';
+import { AR_NAMES, AR_TEAMS } from '../config/names.mjs';
 
 const DIR = process.env.DATA_DIR || 'site/data';
 const FORCE = process.env.FULL === '1';
-const YT = process.env.YOUTUBE_API_KEY;
 const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const now = new Date(), DAY = 864e5;
 await mkdir(DIR, { recursive: true });
@@ -224,116 +223,18 @@ async function findPhotos(list) {
     for (const b of rows) photos[b.n.value] ||= decodeURIComponent(b.i.value.split('/').pop());
   } catch (e) { problems.push(`photos: ${e.message}`); }
 }
-const ALIAS = { 'Man Utd': 'Manchester United', 'Man United': 'Manchester United', 'Man City': 'Manchester City', PSG: 'Paris Saint-Germain', 'Barça': 'Barcelona', Spurs: 'Tottenham Hotspur', Tottenham: 'Tottenham Hotspur', Newcastle: 'Newcastle United',
-  Bayern: 'Bayern Munich', Dortmund: 'Borussia Dortmund', Inter: 'Internazionale', Milan: 'AC Milan', Roma: 'AS Roma', Leeds: 'Leeds United', Bournemouth: 'AFC Bournemouth', Ajax: 'Ajax Amsterdam', PSV: 'PSV Eindhoven', Porto: 'FC Porto', Monaco: 'AS Monaco', Rennes: 'Stade Rennais', Betis: 'Real Betis', 'Atlético': 'Atlético Madrid', 'West Ham': 'West Ham United', Leverkusen: 'Bayer Leverkusen', Stuttgart: 'VfB Stuttgart' };
-const people2 = t => [...t.matchAll(/(?=(?:^|[^\p{L}])(\p{Lu}[\p{L}'’-]+(?: (?:de|van|der|den|el|di|da|dos|ten))? \p{Lu}[\p{L}'’-]+))/gu)].map(m => m[1].replace(/['’]s$/, ''));
-const club = t => { const all = [...Object.entries(ALIAS), ...Object.keys(logos).filter(n => n.length > 4).map(n => [n, n])].filter(([k, v]) => logos[v] && ` ${norm(t)} `.includes(` ${norm(k)} `)); return all.sort((a, b) => b[0].length - a[0].length)[0]?.[1]; };
-async function illustrate(news, players) {
-  const todo = [...news.ma, ...news.world].filter(i => !i.pic).slice(0, 260);
-  await findPhotos(todo.flatMap(i => people2(i.orig)));
-  for (const i of todo) {
-    const p = i.player && players.find(x => x.name === i.player), who = [i.player, ...people2(i.orig)].find(n => n && photos[n]), c = p ? p.logo : logos[club(i.orig)];
-    if (i.player && photos[i.player]) i.pic = { f: photos[i.player] };
-    else if (i.img) i.pic = { u: i.img.replace(/(ichef\.bbci\.co\.uk\/ace\/standard\/)240/, '$1640') };
-    else if (who && !i.player) i.pic = { f: photos[who] };
-    else if (c) i.pic = { c };
-  }
-}
-
-// ---------- الأخبار ----------
-const G = (q, hl, gl) => `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:3d')}&hl=${hl}&gl=${gl}&ceid=${gl}:${hl}`;
-const MA_FEEDS = [
-  ['en', G('"Morocco international" OR "Moroccan international" football transfer OR injury OR goal', 'en', 'GB')],
-  ['fr', G('"international marocain" football', 'fr', 'FR')], ['es', G('"internacional marroquí" fútbol', 'es', 'ES')],
-  ['it', G('"nazionale marocchino" OR "calciatore marocchino" calcio', 'it', 'IT')], ['de', G('"marokkanischer Nationalspieler" OR "marokkanische Nationalspieler"', 'de', 'DE')],
-  ['nl', G('"Marokkaans international" OR "Marokkaanse international" voetbal', 'nl', 'NL')], ['pt', G('"internacional marroquino" futebol', 'pt-PT', 'PT')],
-  ['tr', G('"Faslı futbolcu" OR "Faslı oyuncu"', 'tr', 'TR')], ['ar', G('المحترفين المغاربة OR "الدولي المغربي" كرة القدم', 'ar', 'MA')]];
-const STAR_FEEDS = [['en', 'en', 'GB'], ['fr', 'fr', 'FR'], ['es', 'es', 'ES'], ['it', 'it', 'IT'], ['de', 'de', 'DE']];
-const WORLD_FEEDS = [['en', 'BBC Sport', 'https://feeds.bbci.co.uk/sport/football/rss.xml'],
-  ['es', 'Marca', 'https://e00-marca.uecdn.es/rss/futbol.xml'], ['en', 'Sky Sports', 'https://www.skysports.com/rss/11095'], ['fr', "L'Équipe", 'https://dwh.lequipe.fr/api/edito/rss?path=/Football/'],
-  ['en', '', G('football transfer OR "Champions League" OR "Premier League"', 'en', 'GB')]];
-const unent = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
-const strip = s => unent(unent(s)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-function parseRss(xml, lang, source) {
-  return [...xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)].map(([x]) => {
-    const tag = t => x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] || '';
-    let title = strip(tag('title')); const src = source || strip(tag('source'));
-    if (!source && src && title.endsWith(` - ${src}`)) title = title.slice(0, -src.length - 3);
-    const link = strip(tag('link')) || strip(tag('guid'));
-    const img = unent(x.match(/<(?:media:content|media:thumbnail|enclosure)[^>]*url="([^"]+)"/)?.[1] || '');
-    const d = new Date(strip(tag('pubDate')));
-    return { title, link, src, lang, img: /^https:/.test(img) ? img : '', date: isNaN(d) ? null : new Date(Math.min(+d, +now)).toISOString(), desc: source ? strip(tag('description')).slice(0, 220) : '' };
-  }).filter(i => i.title && i.date && /^https?:/.test(i.link) && +now - +new Date(i.date) < 4 * DAY && football(i.link));
-}
-const football = u => !/skysports\.com/.test(u) || /\/football\/|football/.test(u);
-const CATS = [
-  ['injury', /إصاب|يغيب|غياب|جراح|injur|bless|lesi|infortun|verletz|sakat/i], ['transfer', /انتقال|يوقع|توقيع|صفقة|إعارة|ميركاتو|عقد|transfer|mercato|sign(s|ed|ing)\b|loan|fich|cessi|prêt|wechsel/i],
-  ['quote', /يصرح|تصريح|يقول|قال|يؤكد|مقابلة|حوار|interview|\bsays?\b|déclar|entrevista/i], ['goal', /هدف|يسجل|هاتريك|ثنائية|\bgoals?\b|\bbuteur|scores|\bgol/i]];
-const BREAK = /عاجل|breaking|urgent|alerte|última hora|ultim'ora|eilmeldung|\bofficial\b|officiel|oficial|ufficiale|offiziell|رسمي[اً]*/i;
-const isFootball = s => !/\b(NFL|NBA|basket|rugby|tennis|cricket|handball|futsal|women'?s|féminin\w*|femenin\w*)\b|\bbets?\b|betting|\bodds\b|pronosti|apuestas|كرة السلة|كرة اليد|السيدات/i.test(s);
-const aboutMorocco = s => /maroc|morocc|marroqu|marocch|marokk|\bfasl|المغرب|مغرب|أسود الأطلس/i.test(s);
-
-async function crawlNews(players, old) {
-  const last = p => norm(p.name).split(' ').pop();
-  const find = t => { const n = ` ${norm(t)} `; return players.find(p => n.includes(` ${norm(p.name)} `) || (STRONG.includes(last(p)) && n.includes(` ${last(p)} `)) || (names[p.name] || AR_NAMES[p.name] ? t.includes(ar(p.name)) : false)); };
-  // تناوب على أسماء اللاعبين حتى تُغطى كلها خلال اليوم
-  const order = [...new Set(players.map(p => p.name))].sort((a, b) => (b in AR_NAMES) - (a in AR_NAMES));
-  const chunks = []; for (let i = 0; i < order.length; i += 8) chunks.push(order.slice(i, i + 8));
-  const slot = Math.floor(+now / 12e5);
-  const pick = chunks.length ? [chunks[slot % Math.min(4, chunks.length)], chunks[slot % chunks.length]] : [];
-  const feeds = [...MA_FEEDS.map(([l, u]) => ({ l, u, kind: 'ma' })), ...pick.flatMap(c => STAR_FEEDS.map(([l, hl, gl]) => ({ l, u: G(c.map(n => `"${n}"`).join(' OR '), hl, gl), kind: 'name' }))),
-    ...WORLD_FEEDS.map(([l, s, u]) => ({ l, s, u, kind: 'world' }))];
-  const got = { ma: [], world: [] }; let alive = 0;
-  await pool(feeds, 5, async f => {
-    const items = parseRss(await get(f.u, 'text'), f.l, f.s); alive++;
-    for (const it of items.slice(0, 40)) {
-      if (!isFootball(it.title)) continue;
-      const p = find(it.title); if (p) it.player = p.name;
-      if ((f.kind === 'ma' && aboutMorocco(it.title)) || p) got.ma.push(it);
-      if (f.kind === 'world') got.world.push(it);
-    }
-  });
-  if (!alive) problems.push('news: لم يستجب أي مصدر');
-  const out = {};
-  for (const k of ['ma', 'world']) {
-    const prev = (old[k] || []).filter(i => football(i.link) && (k !== 'ma' || aboutMorocco(i.orig) || !i.player || players.some(p => p.name === i.player))), keys = new Set(prev.flatMap(i => [i.id, norm(i.orig)]));
-    const fresh = [];
-    for (const it of got[k].sort((a, b) => b.date.localeCompare(a.date))) {
-      const id = createHash('sha1').update(it.link).digest('hex').slice(0, 12), t = norm(it.title);
-      if (keys.has(id) || keys.has(t)) continue;
-      keys.add(id); keys.add(t);
-      fresh.push({ id, orig: it.title, desc: it.desc, link: it.link, src: it.src, lang: it.lang, img: it.img, date: it.date, player: it.player || null });
-      if (fresh.length >= 80) break;
-    }
-    // العناصر التي فشلت ترجمتها سابقاً تُعاد
-    const need = [...fresh, ...prev.filter(i => !i.title)];
-    for (const lang of new Set(need.map(i => i.lang))) {
-      const g = need.filter(i => i.lang === lang);
-      if (lang === 'ar') { g.forEach(i => { i.title = i.orig; i.text = i.desc; }); continue; }
-      const T = await translate(g.map(i => i.orig), lang), dl = g.filter(i => i.desc), D = await translate(dl.map(i => i.desc), lang);
-      g.forEach((i, n) => { if (T[n]) i.title = T[n]; }); dl.forEach((i, n) => { if (D[n]) i.text = D[n]; });
-    }
-    need.forEach(i => { const s = `${i.orig} ${i.title || ''}`; i.cat = CATS.find(([, r]) => r.test(s))?.[0] || 'general'; i.hot = BREAK.test(s); });
-    out[k] = [...fresh, ...prev].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 400);
-  }
-  return out;
-}
-
-// ---------- الفيديو (اختياري، يحتاج مفتاح YouTube مجاني) ----------
-async function addVideos(list, meta) {
-  if (!YT) return;
-  const today = now.toISOString().slice(0, 10);
-  if (meta.ytDay !== today) { meta.ytDay = today; meta.ytCount = 0; }
-  for (const i of list.filter(i => i.player && ['quote', 'goal'].includes(i.cat) && i.video === undefined && +now - +new Date(i.date) < DAY).slice(0, 3)) {
-    if (meta.ytCount >= 80) break; // 100 بحث في اليوم هو الحد المجاني
-    meta.ytCount++;
-    try {
-      const j = await get(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=5&order=relevance&publishedAfter=${new Date(+new Date(i.date) - 2 * DAY).toISOString()}&q=${encodeURIComponent(i.player + (i.cat === 'quote' ? ' interview' : ' goal'))}&key=${YT}`, 'json', 1);
-      const l = norm(i.player).split(' ').pop();
-      i.video = j.items?.find(v => norm(v.snippet.title).includes(l))?.id.videoId || null;
-    } catch { problems.push('youtube: فشل البحث عن فيديو'); break; } // لا نطبع الرابط: فيه المفتاح
-  }
+// ---------- الأخبار: ما راجعه صاحب الموقع ونشره فقط (scripts/newsroom.mjs يكتب المسودات) ----------
+async function published(players, old) {
+  if (!hasRepo) return old;
+  try {
+    const list = await issues(`state=closed&labels=${encodeURIComponent(LABELS.live)}&sort=created&direction=desc`, 4);
+    await findPhotos(list.map(i => i.meta.player || i.meta.person));
+    return list.map(({ number, title, text, meta, closed_at }) => {
+      const f = photos[meta.player] || photos[meta.person];
+      return { id: number, title, text, date: meta.publishedAt || closed_at, section: meta.section === 'ma' ? 'ma' : 'world', cat: meta.category || 'general', hot: !!meta.urgent,
+        player: meta.player || null, playerAr: meta.player ? ar(meta.player) : null, sources: (meta.sources || []).map(x => ({ name: x.name, url: x.url })), pic: f ? { f } : null };
+    }).sort((a, b) => b.date.localeCompare(a.date));
+  } catch (e) { problems.push(`articles: ${e.message}`); return old; }
 }
 
 // ---------- التشغيل ----------
@@ -351,18 +252,15 @@ for (const p of store.players) p.photo = photos[p.name] || '';
 await arabicNames([...store.players.flatMap(p => [p.name, p.team]), ...matches.flatMap(m => [m.home.name, m.away.name])]);
 for (const p of store.players) { p.ar = ar(p.name); p.teamAr = ar(p.team); }
 for (const m of matches) { m.home.ar = ar(m.home.name); m.away.ar = ar(m.away.name); m.players.forEach(p => { p.ar = ar(p.name); }); m.goals.forEach(g => { g.ar = ar(g.name); }); }
-const news = await crawlNews(store.players, await load('news.json', {}));
-news.ma.forEach(i => { if (i.player) i.playerAr = ar(i.player); });
-await addVideos(news.ma, meta);
-await illustrate(news, store.players);
+const list = await published(store.players, (await load('articles.json', { list: [] })).list);
 await save('players.json', store);
 await save('matches.json', { updated: now.toISOString(), events: matches });
-await save('news.json', { updated: now.toISOString(), ...news });
+await save('articles.json', { updated: now.toISOString(), list });
 await save('names.json', names);
 await save('logos.json', logos);
 await save('photos.json', photos);
 await save('countries.json', COUNTRIES.map(([cc, cont, ...ls]) => ({ cc, cont, leagues: ls.map(([name, slug]) => ({ name, slug })) })));
 meta.updated = now.toISOString(); await save('meta.json', meta);
-console.log(`لاعبون: ${store.players.length} | مباريات: ${matches.length} | أخبار المغاربة: ${news.ma.length} | أخبار عالمية: ${news.world.length} | بقنوات محددة: ${matches.filter(m => m.tv).length} | صور لاعبين: ${store.players.filter(p => p.photo).length} | أخبار مصورة: ${[...news.ma, ...news.world].filter(i => i.pic).length}`);
+console.log(`لاعبون: ${store.players.length} | مباريات: ${matches.length} | أخبار منشورة: ${list.length} | بقنوات محددة: ${matches.filter(m => m.tv).length} | صور لاعبين: ${store.players.filter(p => p.photo).length}`);
 if (problems.length) console.log(`تنبيهات (${problems.length}):\n` + problems.slice(0, 40).join('\n'));
-if (!store.players.length && !news.world.length) process.exit(1);
+if (!store.players.length) process.exit(1);

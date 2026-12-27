@@ -18,9 +18,9 @@ const POS = { G: 'حارس', D: 'مدافع', M: 'وسط', F: 'مهاجم' };
 const S = { matches: [], players: [], countries: [], ma: [], world: [], channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
 async function pull() {
   const j = f => fetch(`data/${f}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
-  const [m, p, n, c, ch] = await Promise.all(['matches', 'players', 'news', 'countries', 'channels'].map(j));
+  const [m, p, n, c, ch] = await Promise.all(['matches', 'players', 'articles', 'countries', 'channels'].map(j));
   if (m) { S.matches = m.events; S.updated = m.updated; }
-  if (p) S.players = p.players; if (n) { S.ma = n.ma; S.world = n.world; } if (c) S.countries = c; if (ch) S.channels = ch;
+  if (p) S.players = p.players; if (n) { S.ma = n.list.filter(a => a.section === 'ma'); S.world = n.list.filter(a => a.section !== 'ma'); } if (c) S.countries = c; if (ch) S.channels = ch;
 }
 
 // ---------- المباشر: يُسأل ESPN من المتصفح كل 30 ثانية ----------
@@ -96,16 +96,16 @@ const row = m => `<tr id="m${esc(m.id)}" class="${isLive(m) ? 'on' : ''}"><td cl
 <td class="mt"><div class="when"><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span><span>${D.format(new Date(m.date))}${m.state === 'pre' ? '' : `، ${T.format(new Date(m.date))}`}</span></div>${score(m, m.home)}${score(m, m.away)}</td><td class="ch">${tv(m)}</td></tr>`;
 const ago = d => { const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? `قبل ${Math.max(1, Math.round(h * 60))} د` : h < 24 ? `قبل ${Math.round(h)} س` : DS.format(new Date(d)); };
 const hot = n => n.hot && Date.now() - new Date(n.date) < 6 * 36e5;
-const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : n.pic?.u || n.pic?.c || 'logo.svg';
-const picKind = n => n.pic?.f || n.pic?.u ? '' : 'crest-pic';
-function story(n, ma) {
-  const q = ma && n.player && ['quote', 'goal'].includes(n.cat);
+const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : 'logo.svg';
+const picKind = n => n.pic?.f ? '' : 'crest-pic';
+const href = n => `#/story/${encodeURIComponent(n.id)}`;
+const lead = t => { const p = String(t || '').split(/\n+/)[0]; return p.length > 180 ? `${p.slice(0, 180).replace(/\s+\S*$/, '')}…` : p; };
+function story(n, short) {
   return `<article class="item ${hot(n) ? 'hot' : ''}"><img class="pic ${picKind(n)}" src="${esc(pic(n))}" alt="" loading="lazy" referrerpolicy="no-referrer">
-<h3><a href="${url(n.link)}" target="_blank" rel="noopener">${hot(n) ? 'عاجل: ' : ''}${esc(n.title || n.orig)}</a></h3>${n.text ? `<p>${esc(n.text)}</p>` : ''}
-<div class="by"><span>${esc(n.src)}</span><span>${ago(n.date)}</span>${ma ? `<span>${CAT[n.cat] || ''}</span>` : ''}${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}${q && !n.video ? `<a class="link" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(n.player + (n.cat === 'quote' ? ' interview' : ' goal'))}&sp=CAI%253D">ابحث عن الفيديو</a>` : ''}</div>
-${/^[\w-]{11}$/.test(n.video || '') ? `<iframe class="vid" src="https://www.youtube-nocookie.com/embed/${n.video}" title="فيديو" loading="lazy" allowfullscreen></iframe>` : ''}</article>`;
+<h3><a href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a></h3>${short ? '' : `<p>${esc(lead(n.text))}</p>`}
+<div class="by"><span>${ago(n.date)}</span><span>${CAT[n.cat] || ''}</span>${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div></article>`;
 }
-const slide = n => `<a class="slide news ${hot(n) ? 'hot' : ''}" href="${url(n.link)}" target="_blank" rel="noopener"><img class="${picKind(n)}" src="${esc(pic(n, 960))}" alt="" referrerpolicy="no-referrer"><span class="cap"><b>${hot(n) ? 'عاجل: ' : ''}${esc(n.title || n.orig)}</b><small>${esc(n.src)}، ${ago(n.date)}</small></span></a>`;
+const slide = n => `<a class="slide news ${hot(n) ? 'hot' : ''}" href="${href(n)}"><img class="${picKind(n)}" src="${esc(pic(n, 960))}" alt="" referrerpolicy="no-referrer"><span class="cap"><b>${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</b><small>${ago(n.date)}</small></span></a>`;
 function game(m, top) {
   const a = arabTv(m).list[0];
   return `<a class="slide game ${top ? 'top-game' : ''}" href="#/matches/${esc(m.id)}"><span class="r"><b>${top ? 'أهم مباراة' : esc(m.league)}</b><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span></span>
@@ -127,12 +127,11 @@ function featured() {
 const pages = {
   ''() {
     const f = featured(), next = S.matches.filter(m => m !== f && !OFF[m.status] && (m.state !== 'post' || dayKey(m.date) === dayKey(Date.now()))).sort((a, b) => isLive(b) - isLive(a) || (a.state === 'post') - (b.state === 'post') || a.date.localeCompare(b.date)).slice(0, 12);
-    const seen = new Set(), mix = []; for (let i = 0; mix.length < 8 && i < 20; i++) for (const n of [S.ma[i], S.world[i]]) if (n && n.pic && !n.pic.c && !seen.has(pic(n)) && mix.length < 8) { seen.add(pic(n)); mix.push(n); }
-    mix.sort((a, b) => hot(b) - hot(a) || b.date.localeCompare(a.date));
+    const mix = [...S.ma.slice(0, 4), ...S.world.slice(0, 4)].sort((a, b) => hot(b) - hot(a) || b.date.localeCompare(a.date));
     return `${mix.length ? carousel('news-car', 'آخر الساعة', '#/news', mix.map(slide)) : ''}
 ${f ? carousel('game-car', 'مباريات المغاربة', '#/matches', [game(f, 1), ...next.map(m => game(m))]) : none('لا توجد مباريات مبرمجة للاعبين المغاربة في الأيام القادمة. تصفّح <a class="link" href="#/guide">دليل المحترفين</a>.')}
-<div class="cols"><section><div class="head"><h2>أخبار المحترفين المغاربة</h2><a href="#/news">كل الأخبار</a></div>${S.ma.slice(0, 7).map(n => story(n, 1)).join('') || none('لم تصل أخبار بعد. تتجدد كل 20 دقيقة تقريباً.')}</section>
-<section class="side"><div class="head"><h2>كرة القدم العالمية</h2><a href="#/world">الأرشيف</a></div>${S.world.slice(0, 7).map(n => story({ ...n, text: '' })).join('') || none('لم تصل أخبار بعد.')}</section></div>`;
+<div class="cols"><section><div class="head"><h2>أخبار المحترفين المغاربة</h2><a href="#/news">كل الأخبار</a></div>${S.ma.slice(0, 7).map(n => story(n)).join('') || none('لا توجد أخبار منشورة بعد.')}</section>
+<section class="side"><div class="head"><h2>كرة القدم العالمية</h2><a href="#/world">الأرشيف</a></div>${S.world.slice(0, 7).map(n => story(n, true)).join('') || none('لا توجد أخبار منشورة بعد.')}</section></div>`;
   },
   matches(id) {
     const now = Date.now(), days = [-1, 0, 1, 2, 3, 4, 5, 6, 7].map(i => now + i * DAY);
@@ -155,13 +154,21 @@ ${list.length ? `<table><thead><tr><th>الدوري</th><th>اللاعبون ا�
   },
   news() {
     const list = S.ma.filter(n => S.cat === 'all' || n.cat === S.cat);
-    return `<div class="page"><h1>أخبار المحترفين المغاربة</h1><p>انتقالات وإصابات وتصريحات من الصحافة الأوروبية والعالمية، مترجمة إلى العربية.</p></div>
-<div class="tabs">${Object.entries({ all: 'الكل', ...CAT }).map(([k, v]) => `<button data-cat="${k}" aria-pressed="${k === S.cat}">${v}</button>`).join('')}</div>${feed(list, 1)}`;
+    return `<div class="page"><h1>أخبار المحترفين المغاربة</h1><p>انتقالات وإصابات وأخبار المحترفين، بتحرير الموقع.</p></div>
+<div class="tabs">${Object.entries({ all: 'الكل', ...CAT }).map(([k, v]) => `<button data-cat="${k}" aria-pressed="${k === S.cat}">${v}</button>`).join('')}</div>${feed(list)}`;
   },
   credits: () => `<div class="page"><h1>مصادر الصور</h1><p>صور اللاعبين من Wikimedia Commons برخص حرة. اسم المصور والرخصة في صفحة كل صورة. الصور معروضة مقصوصة.</p></div><h2>صور الواجهة</h2><ul class="cred">${HERO.map(([, n, f, by, lic]) => `<li>${n}: <a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f)}">${esc(by)}، ${lic}</a></li>`).join('')}</ul><h2>صور اللاعبين والأخبار</h2><ul class="cred">${[...new Set([...S.players.map(p => p.photo), ...S.ma.map(n => n.pic?.f), ...S.world.map(n => n.pic?.f)].filter(Boolean))].map(f => `<li><a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f)}"><bdi>${esc(f)}</bdi></a></li>`).join('')}</ul>`,
+  story(id) {
+    const n = [...S.ma, ...S.world].find(n => String(n.id) === id); if (!n) return none('هذا الخبر غير موجود. <a class="link" href="#/">العودة إلى الرئيسية</a>');
+    return `<article class="story"><h1>${esc(n.title)}</h1><div class="by"><span>${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</span><span>${CAT[n.cat] || ''}</span>${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
+${n.pic?.f ? `<figure><img src="${esc(file(n.pic.f, 960))}" alt=""><figcaption>الصورة من <a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f)}">Wikimedia Commons (المصور والرخصة)</a></figcaption></figure>` : ''}
+${String(n.text).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}
+${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li><a class="link" target="_blank" rel="noopener" href="${url(x.url)}">${esc(x.name)}</a></li>`).join('')}</ul>` : ''}
+<p class="note">أُعدّ هذا الخبر بمساعدة الذكاء الاصطناعي، وراجعه محرر الموقع قبل نشره.</p></article>`;
+  },
   world: () => `<div class="page"><h1>كرة القدم العالمية</h1><p>آخر الأخبار وأرشيفها.</p></div>${feed(S.world)}`,
 };
-const feed = (l, ma) => (l.slice(0, S.shown).map(n => story(n, ma)).join('') || none('لا توجد أخبار في هذا القسم حالياً.')) + (l.length > S.shown ? '<p><button class="btn" data-more>عرض المزيد</button></p>' : '');
+const feed = l => (l.slice(0, S.shown).map(n => story(n)).join('') || none('لا توجد أخبار في هذا القسم حالياً.')) + (l.length > S.shown ? '<p><button class="btn" data-more>عرض المزيد</button></p>' : '');
 const landLink = (cc, n) => `<a class="${n ? '' : 'zero'}" href="#/guide/${esc(cc)}">${flag(cc)}${esc(land(cc))}<span>${n || ''}</span></a>`;
 function found(all) {
   const q = norm(S.q).trim(); if (q.length < 2) return '';
@@ -190,15 +197,16 @@ ${Object.entries(rest).map(([n, l]) => `<section class="division"><h2>${esc(n)}<
 // ---------- الإطار ----------
 function render(keep) {
   const [, p = '', arg] = location.hash.split('/'), page = pages[p] ? p : '';
-  const act = document.activeElement?.classList.contains('find'); if (keep && (act || ['news', 'world'].includes(page) || main.querySelector('.vid'))) return;
+  const act = document.activeElement?.classList.contains('find'); if (keep && (act || ['news', 'world', 'story'].includes(page))) return;
   const pos = keep ? [...main.querySelectorAll('.track')].map(t => [t.id, t.scrollLeft]) : [];
   main.innerHTML = pages[page](arg && decodeURIComponent(arg));
   pos.forEach(([id, x]) => { const t = document.getElementById(id); if (t) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; } });
   document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === `#/${page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (page === 'matches' && arg && S.jump !== arg) { S.jump = arg; $(`#m${CSS.escape(arg)}`)?.scrollIntoView({ block: 'center' }); }
   $('#mast').hidden = page !== '';
-  const five = S.world.slice(0, 5), k = five.map(n => n.id + hot(n)).join(), tk = $('#ticker');
-  if (five.length && tk.dataset.k !== k) { tk.dataset.k = k; tk.hidden = false; const l = (h) => five.map(n => `<a ${h ? 'aria-hidden="true" tabindex="-1"' : ''} class="${hot(n) ? 'hot' : ''}" href="${url(n.link)}" target="_blank" rel="noopener">${hot(n) ? 'عاجل: ' : ''}${esc(n.title || n.orig)}</a>`).join(''); tk.innerHTML = `<b>آخر الأخبار</b><div class="belt"><div class="run">${l()}${l(1)}</div></div>`; }
+  const five = [...S.ma, ...S.world].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5), k = five.map(n => n.id + hot(n)).join(), tk = $('#ticker');
+  tk.hidden = !five.length;
+  if (five.length && tk.dataset.k !== k) { tk.dataset.k = k; const l = (h) => five.map(n => `<a ${h ? 'aria-hidden="true" tabindex="-1"' : ''} class="${hot(n) ? 'hot' : ''}" href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a>`).join(''); tk.innerHTML = `<b>آخر الأخبار</b><div class="belt"><div class="run">${l()}${l(1)}</div></div>`; }
   $('#updated').textContent = S.updated ? `آخر تحديث للبيانات: ${D.format(new Date(S.updated))} ${T.format(new Date(S.updated))}` : 'لم تُحمَّل البيانات. تحقق من الاتصال ثم أعد تحميل الصفحة.';
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
