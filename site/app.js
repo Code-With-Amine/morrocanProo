@@ -163,7 +163,7 @@ ${list.length ? `<table><thead><tr><th>الدوري</th><th>اللاعبون ا�
     return `<article class="story"><h1>${esc(n.title)}</h1><div class="by"><span>${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</span><span>${CAT[n.cat] || ''}</span>${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
 ${n.pic?.f ? `<figure><img src="${esc(file(n.pic.f, 960))}" alt=""><figcaption>الصورة من <a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f)}">Wikimedia Commons (المصور والرخصة)</a></figcaption></figure>` : ''}
 ${String(n.text).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}
-${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li><a class="link" target="_blank" rel="noopener" href="${url(x.url)}">${esc(x.name)}</a></li>`).join('')}</ul>` : ''}
+${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${x.url ? `<a class="link" target="_blank" rel="noopener" href="${url(x.url)}">${esc(x.name)}</a>` : esc(x.name)}</li>`).join('')}</ul>` : ''}
 <p class="note">أُعدّ هذا الخبر بمساعدة الذكاء الاصطناعي${n.reviewed ? '، وراجعه محرر الموقع قبل نشره' : ''}.</p></article>`;
   },
   world: () => `<div class="page"><h1>كرة القدم العالمية</h1><p>آخر الأخبار وأرشيفها.</p></div>${feed(S.world)}`,

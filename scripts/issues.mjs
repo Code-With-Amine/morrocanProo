@@ -18,6 +18,6 @@ export async function issues(query, pages = 2) {
 export function parse(body = '') {
   const m = String(body || '').match(/<!--meta ([\s\S]*?)-->/); let meta = {};
   try { meta = JSON.parse(m?.[1] || '{}'); } catch { /* بيانات تالفة */ }
-  return { text: String(body || '').replace(/<!--meta [\s\S]*?-->/, '').trim(), meta };
+  return { text: String(body || '').split('<!--meta')[0].trim(), meta };
 }
 export const format = (text, meta) => `${text}\n\n<!--meta ${JSON.stringify(meta).replace(/>/g, '\\u003e')}-->`;

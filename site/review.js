@@ -11,7 +11,7 @@ async function api(path, method = 'GET', body) {
   if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
   return r.json();
 }
-const parse = b => { let meta = {}; try { meta = JSON.parse(String(b).match(/<!--meta ([\s\S]*?)-->/)?.[1] || '{}'); } catch { /* */ } return { text: String(b || '').replace(/<!--meta [\s\S]*?-->/, '').trim(), meta }; };
+const parse = b => { let meta = {}; try { meta = JSON.parse(String(b).match(/<!--meta ([\s\S]*?)-->/)?.[1] || '{}'); } catch { /* */ } return { text: String(b || '').split('<!--meta')[0].trim(), meta }; };
 const format = (text, meta) => `${text}\n\n<!--meta ${JSON.stringify(meta).replace(/>/g, '\\u003e')}-->`;
 const explain = e => e.status === 401 ? 'الرمز غير صالح أو انتهت صلاحيته. اضغط «خروج» وأدخل رمزاً جديداً.' : e.status === 403 || e.status === 404 ? 'الرمز لا يملك صلاحية Issues: Read and write على هذا المستودع.' : `تعذر الاتصال بـ GitHub (${e.message}). أعد المحاولة.`;
 
@@ -24,7 +24,7 @@ ${(m.warnings || []).map(w => `<p class="warn">${esc(w)}</p>`).join('')}
 <label>النوع<select name="category">${options(CAT, m.category)}</select></label>
 <label class="check"><input type="checkbox" name="urgent" ${m.urgent ? 'checked' : ''}> عاجل</label></div>
 <details open><summary>الوقائع المستخرجة وإحصائيات الموقع</summary><ul>${[...(m.facts || []), ...(m.context || [])].map(f => `<li>${esc(f)}</li>`).join('')}</ul></details>
-<details open><summary>المصادر (افتحها للتحقق)</summary><ul>${(m.sources || []).map(s => `<li><a class="link" href="${url(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}: <bdi>${esc(s.title)}</bdi></a></li>`).join('')}</ul></details>
+<details open><summary>المصادر (افتحها للتحقق)</summary><ul>${(m.sources || []).map(s => `<li>${s.url ? `<a class="link" href="${url(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}: <bdi>${esc(s.title)}</bdi></a>` : esc(s.name)}</li>`).join('')}</ul></details>
 <div class="row"><button class="go" name="publish">نشر</button><button class="no-go" type="button" name="reject">رفض</button></div></form>`; };
 
 function gate() {
