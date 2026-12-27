@@ -1,0 +1,20 @@
+{
+ "note": "حقوق البث لموسم 2026-2027 حسب كل بطولة، وليست جدول القناة لكل مباراة.",
+ "leagues": {
+  "eng.1": {"arab":["beIN Sports","TOD"],"foreign":["Sky Sports (بريطانيا)","TNT Sports (بريطانيا)","Canal+ (فرنسا)","DAZN (إسبانيا)"]},
+  "esp.1": {"arab":["beIN Sports","TOD"],"foreign":["Movistar Plus+ (إسبانيا)","DAZN (إسبانيا، فرنسا)","Disney+ (فرنسا، بريطانيا)","Premier Sports (بريطانيا)"]},
+  "esp.2": {"arab":[],"foreign":["Movistar (إسبانيا)","Orange TV (إسبانيا)","DAZN (إسبانيا)"]},
+  "fra.1": {"arab":["beIN Sports","TOD"],"foreign":["Ligue 1+ (فرنسا)","DAZN (إسبانيا)"]},
+  "fra.2": {"arab":[],"foreign":["beIN Sports (فرنسا)"]},
+  "ita.1": {"arab":["STARZPLAY"],"foreign":["DAZN (فرنسا، إسبانيا)"]},
+  "ger.1": {"arab":["Shahid","MBC Action (مباريات مختارة)"],"foreign":["beIN Sports (فرنسا)","DAZN (إسبانيا)","Sky Sports (بريطانيا)"]},
+  "ned.1": {"arab":[],"foreign":["ESPN (هولندا)"]},
+  "bel.1": {"arab":[],"foreign":["DAZN (بلجيكا، بريطانيا)"]},
+  "tur.1": {"arab":["beIN Sports (مباريات مختارة)","TOD"],"foreign":[]},
+  "ksa.1": {"arab":["ثمانية"],"foreign":[]},
+  "uefa.champions": {"arab":["beIN Sports","TOD"],"foreign":["Canal+ (فرنسا)","TNT Sports (بريطانيا)","Prime Video (بريطانيا)","Movistar Plus+ (إسبانيا)"]},
+  "uefa.europa": {"arab":["beIN Sports","TOD"],"foreign":["Canal+ (فرنسا)","TNT Sports (بريطانيا)"]},
+  "uefa.europa.conf": {"arab":["beIN Sports","TOD"],"foreign":["Canal+ (فرنسا)","TNT Sports (بريطانيا)"]},
+  "fra.coupe_de_france": {"arab":[],"foreign":["beIN Sports (فرنسا)"]}
+ }
+}
