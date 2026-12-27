@@ -191,6 +191,8 @@ const goals = (c, pl) => (c.details || []).filter(d => d.scoringPlay && !d.ownGo
 
 // ---------- القنوات بالرقم: من LiveOnSat كل 3 ساعات ----------
 const LOS = 'https://liveonsat.com/';
+const unent = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 function parseTv(page) {
   const out = []; let last;
   const clean = page.replace(/onmouseover="return overlib\([\s\S]*?\);"/g, '');
