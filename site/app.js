@@ -200,7 +200,7 @@ ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${x.
 <div class="logos">${tab[3].map(([s, n]) => `<a href="#/cups/${s}">${mark(s, n)}<b>${esc(n)}</b></a>`).join('')}</div>`;
     }
     const id = cur[0];
-    show(`#cs[data-cup="${id}"]`, espnScorers(id).then(scorersHtml), 'لم تتوفر لائحة الهدافين بعد.');
+    show(`#cs[data-cup="${id}"]`, espnScorers(id).then(l => scorersHtml(l, teamAr)), 'لم تتوفر لائحة الهدافين بعد.');
     show(`#cup[data-cup="${id}"]`, loadCup(id).then(d => cupHtml(id, d, S.open)), 'تعذر جلب بيانات هذه المسابقة. أعد المحاولة بعد قليل.');
     return `<p class="back"><a class="link" href="#/cups">كل المسابقات</a></p><h2>${league(id, cur[1])}</h2><div id="cup" data-cup="${id}"><p class="empty">جارٍ التحميل…</p></div><h2>الهدافون</h2><div id="cs" data-cup="${id}"><p class="empty">جارٍ التحميل…</p></div>`;
   },
@@ -217,7 +217,7 @@ ${LEAGUE_GROUPS.map(([e, t, keys]) => `<h2><span class="globe">${e}</span> ${t}<
       if (cup) show(boxId, loadCup(cup[0]).then(d => cupHtml(cup[0], d, S.open)), 'تعذر جلب بيانات الكأس.');
       else body = none('بيانات كأس هذا البلد غير متوفرة بعد.');
     } else if (slug) {
-      if (sec === 'scorers') show(boxId, espnScorers(slug).then(scorersHtml), 'لم تتوفر لائحة الهدافين.');
+      if (sec === 'scorers') show(boxId, espnScorers(slug).then(l => scorersHtml(l, teamAr)), 'لم تتوفر لائحة الهدافين.');
       else show(boxId, loadCup(slug).then(d => sec === 'teams' ? teamsHtml((d.table.children || []).flatMap(g => g.standings.entries.map(e => ({ name: teamAr(e.team.displayName), logo: e.team.logos?.[0]?.href }))).sort((a, b) => a.name.localeCompare(b.name))) : cupHtml(slug, d, S.open)), 'تعذر جلب ترتيب هذا الدوري.');
     } else body = !wiki?.table ? none('لم تصل بيانات هذا الدوري بعد.') : `${sec === 'scorers' ? scorersHtml(wiki.scorers) : sec === 'teams' ? teamsHtml(wiki.table.map(t => ({ name: t.ar || t.name })).sort((a, b) => a.name.localeCompare(b.name))) : wikiTable(wiki)}`;
     return `<p class="back"><a class="link" href="#/leagues">كل الدوريات</a></p><div class="pair"><a href="#/league/${key}" ${sec === 'cup' ? '' : 'aria-current="true"'}>${lmark(key)}<b>${esc(title)}</b></a>${cup ? `<a href="#/league/${key}~cup" ${sec === 'cup' ? 'aria-current="true"' : ''}>${mark(cup[0], cup[1])}<b>${esc(cup[1])}</b></a>` : ''}</div>
