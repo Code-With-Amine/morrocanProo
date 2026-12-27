@@ -1,15 +1,13 @@
+import { COMPS, LGS } from './hub.js';
 // صفحة المسابقات: الترتيب والنتائج تُجلب مباشرة من ESPN عند فتح الصفحة
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer', TABLE = 'https://site.api.espn.com/apis/v2/sports/soccer';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const url = u => /^https?:\/\//i.test(u || '') ? esc(u) : '#';
 const fmt = o => new Intl.DateTimeFormat('ar-MA-u-nu-latn', { timeZone: 'UTC', ...o });
 const DAY = fmt({ day: 'numeric', month: 'long' }), TIME = fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-export const CUPLIST = [
-  ['uefa.champions', 'دوري أبطال أوروبا', { prev: '202605' }], ['caf.champions', 'دوري أبطال أفريقيا'], ['afc.champions', 'دوري أبطال آسيا للنخبة'],
-  ['uefa.europa', 'الدوري الأوروبي', { prev: '202605' }], ['caf.confed', 'كأس الكونفدرالية الأفريقية'],
-  ['caf.nations', 'كأس أمم أفريقيا 2025', { nations: true, note: 'كان الاتحاد الأفريقي قد منح اللقب للمغرب في مارس 2026، ثم ألغت محكمة التحكيم الرياضي (كاس) ذلك القرار وأكدت فوز السنغال 1-0.' }],
-  ['fifa.world', 'كأس العالم 2026', { nations: true }], ['uefa.euro', 'كأس أمم أوروبا 2024', { nations: true }]];
-const ROUNDS = { 'knockout-round-playoffs': 'ملحق الأدوار الإقصائية', 'round-of-32': 'دور الـ32', 'round-of-16': 'ثمن النهائي', quarterfinals: 'ربع النهائي', semifinals: 'نصف النهائي', '3rd-place-match': 'المركز الثالث', final: 'النهائي' };
+const OPTS = { 'uefa.champions': { prev: '202605' }, 'uefa.europa': { prev: '202605' }, 'caf.nations': { nations: true, note: 'كان الاتحاد الأفريقي قد منح اللقب للمغرب في مارس 2026، ثم ألغت محكمة التحكيم الرياضي (كاس) ذلك القرار وأكدت فوز السنغال 1-0.' }, 'fifa.world': { nations: true }, 'uefa.euro': { nations: true }, 'uefa.nations': { nations: true }, 'afc.asian.cup': { nations: true }, 'conmebol.america': { nations: true } };
+export const CUPLIST = [...COMPS.flatMap(c => c[3]), ...Object.values(LGS).filter(l => l[2]).map(l => [...l[2], { domestic: true }])].map(([slug, name, o]) => [slug, name, o || OPTS[slug] || {}]);
+const ROUNDS = { 'first-round': 'الدور الأول', 'second-round': 'الدور الثاني', 'third-round': 'الدور الثالث', 'fourth-round': 'الدور الرابع', 'fifth-round': 'الدور الخامس', 'knockout-round-playoffs': 'ملحق الأدوار الإقصائية', 'round-of-32': 'دور الـ32', 'round-of-16': 'ثمن النهائي', quarterfinals: 'ربع النهائي', semifinals: 'نصف النهائي', '3rd-place-match': 'المركز الثالث', final: 'النهائي' };
 const GROUPPHASE = /^(group-stage|league-phase|league-stage)$/;
 // المنتخبات بالعربية، والأندية العربية بالعربية، وباقي الأندية بحروفها الأصلية
 const ISO = { Morocco: 'MA', Mali: 'ML', Zambia: 'ZM', Comoros: 'KM', 'South Africa': 'ZA', Angola: 'AO', Egypt: 'EG', Zimbabwe: 'ZW', Nigeria: 'NG', Tunisia: 'TN', Uganda: 'UG', Tanzania: 'TZ', Senegal: 'SN', Benin: 'BJ', 'Congo DR': 'CD', Botswana: 'BW', Algeria: 'DZ', 'Burkina Faso': 'BF', Sudan: 'SD', 'Equatorial Guinea': 'GQ', Cameroon: 'CM', Gabon: 'GA', 'Ivory Coast': 'CI', Mozambique: 'MZ',
@@ -27,9 +25,15 @@ const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); retu
 export async function loadCup(slug) {
   const hit = cache[slug]; if (hit && Date.now() - hit.at < 5 * 6e4) return hit;
   const cup = CUPLIST.find(c => c[0] === slug), opts = cup?.[2] || {};
-  const [table, now] = await Promise.all([get(`${TABLE}/${slug}/standings`), get(`${SITE}/${slug}/scoreboard`)]);
+  const [table, now] = await Promise.all([get(`${TABLE}/${slug}/standings`).catch(() => ({})), get(`${SITE}/${slug}/scoreboard`)]);
   // الأشهر التي فيها دور المجموعات أو الأدوار الإقصائية (دون الأدوار التمهيدية)
   if (!cup) return (cache[slug] = { at: Date.now(), table, events: [], round: now.events || [], champion: null, opts });
+  if (opts.domestic) { // كأس البلد: كل أدوار الموسم الحالي
+    const t = new Date(), y = t.getUTCMonth() >= 6 ? t.getUTCFullYear() : t.getUTCFullYear() - 1;
+    const pages = await Promise.all(['08', '09', '10', '11', '12', '01', '02', '03', '04', '05'].map(m => get(`${SITE}/${slug}/scoreboard?dates=${+m >= 8 ? y : y + 1}${m}&limit=300`).catch(() => ({}))));
+    const events = [...new Map(pages.flatMap(p => p.events || []).map(e => [e.id, e])).values()].sort((a, b) => a.date.localeCompare(b.date));
+    return (cache[slug] = { at: Date.now(), table: {}, events, champion: null, opts });
+  }
   const months = new Set();
   for (const e of now.leagues?.[0]?.calendar?.[0]?.entries || []) {
     if (/prelim|qualif/i.test(e.label)) continue;
@@ -68,11 +72,16 @@ export function cupHtml(slug, d, open) {
 ${games.length ? `<details data-id="${esc(key)}" ${open.has(key) ? 'open' : ''}><summary>المباريات والنتائج (${games.length})</summary><ul class="fxs">${games.map(e => match(e, nations)).join('')}</ul></details>` : ''}</section>`;
   }).join('');
   const rounds = Object.entries(ROUNDS).map(([k, v]) => { const l = d.events.filter(e => e.season.slug === k); return l.length ? `<section class="round"><h3>${v}</h3><ul class="fxs">${l.map(e => match(e, nations)).join('')}</ul></section>` : ''; }).reverse().join('');
+  if (d.opts.domestic) {
+    const by = {}; for (const e of d.events) (by[e.season?.slug || ''] ||= []).push(e);
+    const list = Object.entries(by).reverse().map(([k, l]) => `<section class="round"><h3>${ROUNDS[k] || `<bdi>${esc(k.replace(/-/g, ' '))}</bdi>`}</h3><ul class="fxs">${l.map(e => match(e, false)).join('')}</ul></section>`).join('');
+    return list ? `<div class="rounds">${list}</div>` : '<p class="empty">لم تبدأ مباريات هذه الكأس بعد.</p>';
+  }
   const won = d.events.find(e => e.season.slug === 'final')?.competitions[0].competitors.find(c => c.winner)?.team;
   return `${won ? `<p class="champ">${logo(won)}<span>البطل: <b><bdi>${esc(name(won, nations))}</bdi></b></span></p>` : d.champion ? `<p class="champ">${logo(d.champion)}<span>حامل اللقب (2025-26): <b><bdi>${esc(name(d.champion, nations))}</bdi></b></span></p>` : ''}
 ${note ? `<p class="note">${note}</p>` : ''}${d.round?.length ? `<section class="round"><h3>مباريات الجولة</h3><ul class="fxs">${d.round.map(e => match(e, nations)).join('')}</ul></section>` : ''}
 ${rounds ? `<h2>الأدوار الإقصائية</h2><div class="rounds">${rounds}</div>` : ''}
-<h2>${groups.length > 1 ? 'ترتيب المجموعات' : 'الترتيب'}</h2>${tables ? `<div class="groups">${tables}</div>` : '<p class="empty">لم يصدر الترتيب بعد.</p>'}
+${tables ? `<h2>${groups.length > 1 ? 'ترتيب المجموعات' : 'الترتيب'}</h2><div class="groups">${tables}</div>` : rounds ? '' : '<p class="empty">لا توجد بيانات لهذه المسابقة حالياً.</p>'}
 ${rounds || d.round ? '' : '<p class="note">الأدوار الإقصائية لم تبدأ بعد، وستظهر مبارياتها هنا بعد تحديدها.</p>'}`;
 }
 

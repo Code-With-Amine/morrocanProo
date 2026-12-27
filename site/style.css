@@ -188,3 +188,14 @@ nav{flex-wrap:wrap}@media(max-width:860px){nav{flex-wrap:nowrap;overflow-x:auto}
 .talents td,.talents th{padding:6px 4px!important}.talents .tm{gap:5px}.talents .tm img{width:18px;height:18px}}
 table.std.rank :is(th,td):nth-child(n){display:table-cell}table.std tr.home td{background:#FFF1F1;font-weight:700}table.std td.up{color:#0B7A43}table.std td.down{color:var(--red)}
 @media(min-width:861px){header nav{gap:2px}header nav a{padding-inline:8px;font-size:.92rem;white-space:nowrap}}
+.logos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:12px 0 28px}
+.logos a,.pair a{display:grid;justify-items:center;align-content:start;gap:10px;text-align:center;background:#fff;border:2px solid var(--line);border-radius:16px;padding:18px 10px;transition:border-color .2s,transform .2s}
+.logos a:hover{border-color:var(--violet);transform:translateY(-2px)}.logos img,.pair img,.letter{width:64px;height:64px;object-fit:contain}
+.letter{display:grid;place-items:center;border-radius:50%;background:var(--night);color:#fff;font:700 1.6rem var(--disp)}
+.pair{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 14px}.pair a{min-width:170px}.pair a[aria-current]{border-color:var(--violet);background:var(--mist)}
+.tabs.big a{display:flex;align-items:center;gap:8px;font-size:1.1rem;padding:12px 18px}.globe{font-size:1.3em}
+.clubs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.clubs li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:500}.clubs img{width:32px;height:32px;object-fit:contain}
+.market{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.market li{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;background:#fff;border:2px solid var(--line);border-radius:16px;padding:18px 8px 12px}
+.market .face{width:96px;height:96px;font-size:2rem}.market .rank{position:absolute;top:8px;inset-inline-start:10px;font-weight:700;color:var(--soft)}.market small{color:var(--soft)}.market strong{font:700 1.15rem var(--disp);color:var(--violet)}
+.market i{font-style:normal;color:var(--soft)}.market i.up{color:#0B7A43;font-weight:700}.market i.down{color:var(--red);font-weight:700}

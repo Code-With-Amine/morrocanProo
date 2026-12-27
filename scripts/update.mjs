@@ -4,6 +4,8 @@ import { COUNTRIES, LEAGUES, CUPS, tvPage } from '../config/leagues.mjs';
 import { LABELS, issues, hasRepo } from './issues.mjs';
 import { SECTIONS } from '../site/sections.js';
 import { autoNews } from './autonews.mjs';
+import { arabLeagues, market } from './extra.mjs';
+import { LGS, COMPS } from '../site/hub.js';
 import { AR_NAMES, AR_TEAMS } from '../config/names.mjs';
 
 const DIR = process.env.DATA_DIR || 'site/data';
@@ -152,7 +154,7 @@ async function leagueIds(meta) {
 }
 // لوغو كل بطولة من ESPN: يُجلب مرة واحدة
 async function leagueLogos(logos) {
-  await pool([...LEAGUES.map(l => l.slug).filter(Boolean), ...Object.keys(CUPS)].filter(s => !(s in logos)), 8, async slug => {
+  await pool([...new Set([...LEAGUES.map(l => l.slug).filter(Boolean), ...Object.keys(CUPS), ...Object.values(LGS).flatMap(l => [l[1], l[2]?.[0]]), ...COMPS.flatMap(c => c[3].map(x => x[0]))])].filter(s => s && !(s in logos)), 8, async slug => {
     logos[slug] = (await get(`${API}/${slug}/scoreboard`)).leagues?.[0]?.logos?.[0]?.href || '';
   });
   return logos;
@@ -279,6 +281,19 @@ await findPhotos(auto.map(a => a.player || a.star));
 for (const a of auto) { const f = photos[a.player || a.star]; a.pic = f ? { f } : null; }
 const list = [...await published(store.players, before.filter(a => !a.auto)), ...auto].sort((a, b) => b.date.localeCompare(a.date));
 await save('players.json', store);
+// ترتيب الدوريات العربية كل 6 ساعات، وقيم اللاعبين مرة في الأسبوع
+const stale = (k, hours) => FORCE || !meta[k] || +now - new Date(meta[k]) > hours * 36e5;
+if (stale('arabAt', 6)) { const arab = await arabLeagues({ now, old: await load('arab.json', {}), problems }); if (Object.keys(arab).length) { await save('arab.json', arab); meta.arabAt = now.toISOString(); } }
+if (stale('marketAt', 168)) {
+  try {
+    const l = await market();
+    if (l.length) {
+      await findPhotos(l.map(p => p.name)); await arabicNames(l.map(p => p.name));
+      for (const p of l) { p.photo = photos[p.name] || ''; p.ar = ar(p.name); }
+      await save('market.json', { latest: l.map(p => p.date).sort().pop(), players: l }); meta.marketAt = now.toISOString();
+    }
+  } catch (e) { problems.push(`market: ${e.message}`); }
+}
 await save('matches.json', { updated: now.toISOString(), events: matches });
 await save('articles.json', { updated: now.toISOString(), list });
 await save('names.json', names);
