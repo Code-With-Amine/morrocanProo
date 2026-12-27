@@ -75,3 +75,23 @@ ${rounds ? `<h2>الأدوار الإقصائية</h2><div class="rounds">${roun
 <h2>${groups.length > 1 ? 'ترتيب المجموعات' : 'الترتيب'}</h2>${tables ? `<div class="groups">${tables}</div>` : '<p class="empty">لم يصدر الترتيب بعد.</p>'}
 ${rounds || d.round ? '' : '<p class="note">الأدوار الإقصائية لم تبدأ بعد، وستظهر مبارياتها هنا بعد تحديدها.</p>'}`;
 }
+
+// ترتيب الفيفا للمنتخبات (رجال): مباشرة من واجهة الفيفا
+const FIFA = 'https://api.fifa.com/api/v3';
+const ARABS = new Set('MAR ALG TUN EGY LBY MTN SDN KSA QAT UAE IRQ JOR SYR LBN PLE YEM OMA KUW BHR SOM DJI COM'.split(' '));
+let ranking;
+export async function loadFifa() {
+  if (ranking && Date.now() - ranking.at < 36e5) return ranking.list;
+  const j = await get(`${FIFA}/fifarankings/rankings/live?gender=1&sportType=0&language=ar`);
+  ranking = { at: Date.now(), list: j.Results || [] };
+  return ranking.list;
+}
+export function fifaHtml(list, filter) {
+  const keep = x => filter === 'arab' ? ARABS.has(x.IdCountry) : filter === 'caf' ? x.ConfederationName === 'CAF' : true;
+  const rows = list.filter(keep).sort((a, b) => a.Rank - b.Rank);
+  if (!rows.length) return '<p class="empty">لا توجد بيانات.</p>';
+  return `<section class="group wide"><div class="scroll"><table class="std rank"><thead><tr><th>#</th><th>المنتخب</th><th>التغير</th><th>النقاط</th></tr></thead><tbody>${rows.map(x => {
+    const move = x.PrevRank - x.Rank, n = x.TeamName?.[0]?.Description || x.IdCountry;
+    return `<tr class="${x.IdCountry === 'MAR' ? 'home' : ''}"><td>${esc(x.Rank)}</td><td><span class="tm"><img src="${FIFA}/picture/flags-sq-2/${esc(x.IdCountry)}" alt="" loading="lazy"><bdi>${esc(n)}</bdi></span></td><td class="${move > 0 ? 'up' : move < 0 ? 'down' : ''}">${move > 0 ? `▲ ${move}` : move < 0 ? `▼ ${-move}` : '='}</td><td>${Number(x.TotalPoints).toFixed(2)}</td></tr>`;
+  }).join('')}</tbody></table></div></section>`;
+}

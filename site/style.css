@@ -186,3 +186,5 @@ nav{flex-wrap:wrap}@media(max-width:860px){nav{flex-wrap:nowrap;overflow-x:auto}
 .tabs a{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;white-space:nowrap;font-weight:500}.tabs a[aria-current]{background:var(--violet);border-color:var(--violet);color:#fff}
 @media(max-width:560px){table.std{font-size:.78rem}table.std td:nth-child(2){white-space:normal}table.std th,table.std td{padding:6px 2px!important}table.std .tm{gap:5px}
 .talents td,.talents th{padding:6px 4px!important}.talents .tm{gap:5px}.talents .tm img{width:18px;height:18px}}
+table.std.rank :is(th,td):nth-child(n){display:table-cell}table.std tr.home td{background:#FFF1F1;font-weight:700}table.std td.up{color:#0B7A43}table.std td.down{color:var(--red)}
+@media(min-width:861px){header nav{gap:2px}header nav a{padding-inline:8px;font-size:.92rem;white-space:nowrap}}

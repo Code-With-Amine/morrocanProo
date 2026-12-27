@@ -1,4 +1,4 @@
-import { CUPLIST, loadCup, cupHtml } from './cups.js';
+import { CUPLIST, loadCup, cupHtml, loadFifa, fifaHtml } from './cups.js';
 import { EURO, ARABL, LEAGUE_NEWS } from './sections.js';
 const $ = s => document.querySelector(s), main = $('#main');
 // المغرب على توقيت غرينتش طوال السنة منذ 20 شتنبر 2026؛ UTC يتفادى المتصفحات القديمة التي ما زالت تحسب +1
@@ -197,6 +197,14 @@ ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${x.
 <label class="pick">اختر المسابقة<select class="cup-pick"><optgroup label="المسابقات القارية والعالمية">${CUPLIST.map(c => opt(c[0], c[1])).join('')}</optgroup><optgroup label="الدوريات">${leagues.map(l => opt(l.slug, `${l.land}: ${l.name}`)).join('')}</optgroup></select></label>
 <h2>${league(id, title)}</h2><div id="cup" data-cup="${id}"><p class="empty">جارٍ التحميل…</p></div>`;
   },
+  fifa(tab) {
+    const cur = ['arab', 'caf'].includes(tab) ? tab : 'all';
+    loadFifa().then(l => { const box = $(`#fifa[data-f="${cur}"]`); if (box) box.innerHTML = fifaHtml(l, cur); })
+      .catch(() => { const box = $(`#fifa[data-f="${cur}"]`); if (box) box.innerHTML = none('تعذر جلب ترتيب الفيفا. أعد تحميل الصفحة بعد قليل.'); });
+    return `<div class="page"><h1>ترتيب الفيفا للمنتخبات</h1><p>الترتيب المباشر للرجال كما ينشره الاتحاد الدولي (فيفا).</p></div>
+<div class="tabs">${[['all', 'العالم'], ['arab', 'المنتخبات العربية'], ['caf', 'أفريقيا']].map(([k, v]) => `<a href="#/fifa/${k}" ${k === cur ? 'aria-current="true"' : ''}>${v}</a>`).join('')}</div>
+<div id="fifa" data-f="${cur}"><p class="empty">جارٍ التحميل…</p></div>`;
+  },
   moment() {
     const now = daily(); const past = S.moment.filter(n => n !== now);
     return `<div class="page"><h1>لقطة اليوم</h1><p>لقطة طريفة كل يوم، تتغير في العاشرة ليلاً بتوقيت المغرب.</p></div>
@@ -254,7 +262,7 @@ ${Object.entries(rest).map(([n, l]) => `<section class="division"><h2>${league(l
 // ---------- الإطار ----------
 function render(keep) {
   const [, p = '', arg] = location.hash.split('/'), page = pages[p] ? p : '';
-  const act = document.activeElement?.classList.contains('find'); if (keep && (act || ['news', 'arab', 'world', 'story', 'cups', 'moment', 'fans', 'leagues', 'reports', 'tactics', 'talents'].includes(page))) return;
+  const act = document.activeElement?.classList.contains('find'); if (keep && (act || ['news', 'arab', 'world', 'story', 'cups', 'moment', 'fans', 'leagues', 'reports', 'tactics', 'talents', 'fifa'].includes(page))) return;
   const pos = keep ? [...main.querySelectorAll('.track')].map(t => [t.id, t.scrollLeft]) : [];
   main.innerHTML = pages[page](arg && decodeURIComponent(arg));
   pos.forEach(([id, x]) => { const t = document.getElementById(id); if (t) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; } });
@@ -268,7 +276,7 @@ function render(keep) {
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
   if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'logo.svg'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
-addEventListener('hashchange', () => { S.shown = 30; if (!location.hash.startsWith('#/matches/')) S.jump = null; const y = scrollY; render(); if (/^#\/(cups|leagues)\//.test(location.hash)) scrollTo(0, y); else if (!S.jump) scrollTo(0, 0); });
+addEventListener('hashchange', () => { S.shown = 30; if (!location.hash.startsWith('#/matches/')) S.jump = null; const y = scrollY; render(); if (/^#\/(cups|leagues|fifa)\//.test(location.hash)) scrollTo(0, y); else if (!S.jump) scrollTo(0, 0); });
 // ---------- الكاروسيل ----------
 let rest = 0; // بعد أي لمسة من الزائر نتوقف عن التمرير الآلي 20 ثانية
 function step(id, d) {
