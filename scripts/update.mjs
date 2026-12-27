@@ -291,6 +291,13 @@ await crawlTv(matches, meta);
 await save('leagues.json', await leagueLogos(await load('leagues.json', {})));
 await findPhotos([...STARS.map(s => s[0]), ...store.players.map(p => p.name)]);
 await findPhotos(arabStore.players.map(p => p.name));
+// نجم بلا صورة في ويكي بيانات: صورة مقالته في ويكيبيديا إن كانت حرة
+for (const [n] of STARS.filter(([n]) => !photos[n])) {
+  try {
+    const j = await get(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', redirects: '1', titles: n, prop: 'pageimages', piprop: 'name', pilicense: 'free' })}`);
+    if (j.query.pages[0].pageimage) photos[n] = j.query.pages[0].pageimage;
+  } catch (e) { problems.push(`star ${n}: ${e.message}`); }
+}
 for (const p of arabStore.players) p.photo = photos[p.name] || '';
 for (const p of store.players) p.photo = photos[p.name] || '';
 await arabicNames([...arabStore.players.map(p => p.name), ...store.players.flatMap(p => [p.name, p.team]), ...matches.flatMap(m => [m.home.name, m.away.name])]);
