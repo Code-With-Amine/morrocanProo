@@ -22,7 +22,7 @@ jobs:
       - name: استرجاع آخر البيانات المنشورة
         run: |
           if git fetch --depth=1 origin gh-pages; then
-            for f in players matches news names meta; do
+            for f in players matches news names meta logos photos; do
               git show FETCH_HEAD:data/$f.json > /tmp/f.json 2>/dev/null && cp /tmp/f.json site/data/$f.json || true
             done
           fi

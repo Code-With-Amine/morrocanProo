@@ -2,12 +2,12 @@
 // slug = null: الدوري غير متوفر في ESPN، ويُكمَّل لاعبوه من ويكي بيانات.
 const E = 'europe', A = 'asia', F = 'africa', M = 'america';
 export const COUNTRIES = [
-['gb-eng',E,['الدوري الإنجليزي الممتاز','eng.1'],['التشامبيونشيب','eng.2'],['ليغ ون','eng.3'],['ليغ تو','eng.4']],
+['gb-eng',E,['الدوري الإنجليزي الممتاز','eng.1'],['التشامبيونشيب','eng.2'],['ليغ ون','eng.3'],['ليغ تو','eng.4'],['الدوري الوطني','eng.5']],
 ['es',E,['الليغا الإسبانية','esp.1'],['الدرجة الثانية الإسبانية','esp.2']],
 ['fr',E,['الدوري الفرنسي','fra.1'],['الدرجة الثانية الفرنسية','fra.2']],
 ['it',E,['الدوري الإيطالي','ita.1'],['الدرجة الثانية الإيطالية','ita.2']],
 ['de',E,['البوندسليغا','ger.1'],['البوندسليغا الثانية','ger.2']],
-['nl',E,['الدوري الهولندي','ned.1'],['الدرجة الأولى الهولندية','ned.2']],
+['nl',E,['الدوري الهولندي','ned.1'],['الدرجة الأولى الهولندية','ned.2'],['الدرجة الثانية الهولندية','ned.3']],
 ['be',E,['الدوري البلجيكي','bel.1'],['تشالنجر برو ليغ',null]],
 ['pt',E,['الدوري البرتغالي','por.1'],['الدرجة الثانية البرتغالية',null]],
 ['tr',E,['الدوري التركي الممتاز','tur.1'],['الدرجة الأولى التركية',null]],
@@ -37,7 +37,7 @@ export const COUNTRIES = [
 ['mk',E,['دوري مقدونيا الشمالية',null],['الدرجة الثانية',null]],
 ['al',E,['الدوري الألباني',null],['الدرجة الأولى الألبانية',null]],
 ['xk',E,['دوري كوسوفو الممتاز',null],['الدرجة الأولى',null]],
-['mt',E,['الدوري المالطي الممتاز',null],['التحدي المالطي',null]],
+['mt',E,['الدوري المالطي الممتاز','mlt.1'],['التحدي المالطي',null]],
 ['lu',E,['الدوري اللوكسمبورغي',null],['دوري الشرف اللوكسمبورغي',null]],
 ['ie',E,['الدوري الأيرلندي الممتاز','irl.1'],['الدرجة الأولى الأيرلندية',null]],
 ['gb-nir',E,['دوري أيرلندا الشمالية','nir.1'],['التشامبيونشيب',null]],
@@ -84,6 +84,11 @@ export const COUNTRIES = [
 ['br',M,['الدوري البرازيلي','bra.1'],['الدرجة الثانية البرازيلية','bra.2']],
 ['ar',M,['الدوري الأرجنتيني','arg.1'],['الدرجة الثانية الأرجنتينية','arg.2']],
 ['co',M,['الدوري الكولومبي','col.1']],
+['pe',M,['الدوري البيروفي','per.1']],
+['uy',M,['الدوري الأوروغواياني','uru.1']],
+['ec',M,['الدوري الإكوادوري','ecu.1']],
+['gh',F,['الدوري الغاني','gha.1']],
+['ng',F,['الدوري النيجيري','nga.1']],
 ['cl',M,['الدوري التشيلي','chi.1']],
 ];
 export const LEAGUES = COUNTRIES.flatMap(([cc, , ...ls]) =>
@@ -96,3 +101,12 @@ export const CUPS = {
 'afc.champions':'دوري أبطال آسيا للنخبة','afc.cup':'دوري أبطال آسيا 2','caf.champions':'دوري أبطال أفريقيا','caf.confed':'كأس الكونفدرالية','fifa.cwc':'كأس العالم للأندية',
 'club.friendly':'مباراة ودية للأندية',
 'caf.nations':'كأس أمم أفريقيا','caf.nations_qual':'تصفيات كأس أمم أفريقيا','fifa.world':'كأس العالم','fifa.worldq.caf':'تصفيات كأس العالم','fifa.friendly':'مباراة دولية ودية'};
+
+// صفحات LiveOnSat لكل بطولة (صفحة اليوم وغداً تُقرأ دائماً)
+const P = { eng: 'uk-england-ex-premiership', esp: 'europe-spain-all-football', ita: 'europe-italy-all-football', fra: 'europe-france-all-football', ger: 'europe-germany-all-football',
+  ned: 'europe-netherlands-eredivisie', bel: 'europe-belgium-pro-league', por: 'europe-portugal-primeira-liga', tur: 'europe-turkey-super-lig', gre: 'europe-greece-cyprus-football', cyp: 'europe-greece-cyprus-football',
+  sui: 'europe-switzerland-super-league', fifa: 'international-all-football', sco: 'uk-scotland-premiership', aut: 'europe-austria-all-football', rou: 'europe-romania-liga-1', rus: 'europe-russia-premier-league', usa: 'americas-mls', mex: 'americas-mexico-liga-mx', bra: 'americas-brazil-serie-a',
+  arg: 'americas-argentina-superliga', afc: 'club-afc-all-football', caf: 'club-caf-all-football' };
+const Q = { 'eng.1': 'uk-england-premier-league', 'eng.fa': 'uk-cup-competitions-all', 'eng.league_cup': 'uk-cup-competitions-all', 'uefa.champions': 'club-uefa-champions-league', 'uefa.europa': 'club-uefa-europa-league',
+  'uefa.europa.conf': 'club-uefa-europa-conference-league', 'club.friendly': 'club-friendly-matches', 'fifa.friendly': 'international-friendly-matches', 'caf.nations': 'international-all-football', 'caf.nations_qual': 'international-all-football', 'ksa.1': 'club-asia-africa-all-football' };
+export const tvPage = slug => Q[slug] || P[slug.split('.')[0]];
