@@ -14,7 +14,7 @@ export const plain = s => String(s || '').replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/r
 export function parseTable(text) {
   const at = text.search(/#invoke:\s*[Ss]ports table/); if (at < 0) return [];
   const block = text.slice(at, at + 20000), p = {};
-  for (const m of block.matchAll(/\|\s*([a-z_]+?\d*(?:_[A-Z0-9_]+)?)\s*=\s*((?:\[\[[^\]]*\]\]|\{\{[^}]*\}\}|[^|\n}])*)/g)) p[m[1]] = m[2].trim();
+  for (const m of block.matchAll(/\|\s*([a-z_]+?\d*(?:_[A-Z0-9_]+)?)\s*=\s*((?:\[\[[^\]]*\]\]|\{\{(?:[^{}]|\{\{[^{}]*\}\})*\}\}|[^|\n}])*)/g)) p[m[1]] = m[2].trim();
   let codes = Object.keys(p).filter(k => /^team\d+$/.test(k)).sort((a, b) => a.slice(4) - b.slice(4)).map(k => p[k]);
   if (!codes.length) codes = (p.team_order || '').split(',').map(c => c.trim()).filter(Boolean);
   return codes.map(c => {
