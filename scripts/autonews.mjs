@@ -1,5 +1,6 @@
 // كاتب الأخبار الآلي: يصوغ أخباراً من نتائج المباريات وحدها (دون مفتاح ولا خدمة خارجية، ودون نقل من الصحف)
 import { LEAGUE_NEWS } from '../site/sections.js';
+import { LGS } from '../site/hub.js';
 
 const DATE = new Intl.DateTimeFormat('ar-MA-u-nu-latn', { timeZone: 'UTC', day: 'numeric', month: 'long' });
 const dayText = d => DATE.format(new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T12:00Z`));
@@ -73,10 +74,24 @@ async function leagues({ get, api, now }) {
   return out;
 }
 
-export async function autoNews({ get, api, now, matches, old, problems }) {
-  const fresh = moroccan(matches);
+// صدارة الدوريات العربية من جداول الترتيب
+function arabTables(arab, now) {
+  return Object.entries(arab).filter(([, d]) => d.table?.length > 2 && d.table[0].p).map(([key, d]) => {
+    const [a, b, c] = d.table, n = t => t.ar || t.name, s = d.scorers?.[0];
+    return { id: `a-tbl-${key}`, section: 'league', league: key, cat: 'general', date: d.at || now.toISOString(), logo: d.badge || '',
+      title: `${n(a)} يتصدر ${LGS[key][0]} برصيد ${points(a.pts)}`,
+      text: [`يتصدر ${n(a)} ترتيب ${LGS[key][0]} برصيد ${points(a.pts)} من ${a.p} مباراة (${a.w} انتصارات، ${a.d} تعادلات، ${a.l} هزائم).`,
+        `ويأتي ${n(b)} ثانياً بـ${points(b.pts)}، ثم ${n(c)} ثالثاً بـ${points(c.pts)}.`, s ? `ويتصدر ${s.name} (${s.team}) لائحة الهدافين برصيد ${s.goals} أهداف.` : ''].filter(Boolean).join('\n\n') };
+  });
+}
+
+export async function autoNews({ get, api, now, matches, arab, old, problems }) {
+  const fresh = [...moroccan(matches), ...arabTables(arab, now)];
   try { fresh.push(...await leagues({ get, api, now })); } catch (e) { problems.push(`autonews: ${e.message}`); }
   const all = new Map(old.filter(a => a.auto && +now - new Date(a.date) < 21 * 864e5).map(a => [a.id, a]));
-  for (const n of fresh) all.set(n.id, { ...all.get(n.id), ...n, auto: true, sources: src });
+  for (const n of fresh) {
+    const prev = all.get(n.id), table = n.id.startsWith('a-tbl-'); // لا يتجدد تاريخ خبر الصدارة إلا إذا تغير
+    all.set(n.id, { ...prev, ...n, date: table && prev?.title === n.title ? prev.date : n.date, auto: true, sources: table ? [{ name: 'ويكيبيديا' }] : src });
+  }
   return [...all.values()];
 }

@@ -287,7 +287,7 @@ await arabicNames([...store.players.flatMap(p => [p.name, p.team]), ...matches.f
 for (const p of store.players) { p.ar = ar(p.name); p.teamAr = ar(p.team); }
 for (const m of matches) { m.home.ar = ar(m.home.name); m.away.ar = ar(m.away.name); m.players.forEach(p => { p.ar = ar(p.name); }); m.goals.forEach(g => { g.ar = ar(g.name); }); }
 const before = (await load('articles.json', { list: [] })).list;
-const auto = await autoNews({ get, api: API, now, matches, old: before, problems });
+const auto = await autoNews({ get, api: API, now, matches, arab: await load('arab.json', {}), old: before, problems });
 await findPhotos(auto.flatMap(a => [a.player, a.star, ...a.cands || []]));
 for (const a of auto) { const f = [a.player, a.star, ...a.cands || []].map(n => photos[n]).find(Boolean); a.pic = f ? { f } : null; }
 const list = [...await published(store.players, before.filter(a => !a.auto)), ...auto].sort((a, b) => b.date.localeCompare(a.date));
