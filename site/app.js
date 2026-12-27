@@ -22,7 +22,7 @@ async function pull() {
   const j = f => fetch(`data/${f}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
   const [m, p, n, c, ch, lg, tl] = await Promise.all(['matches', 'players', 'articles', 'countries', 'channels', 'leagues', 'talents'].map(j));
   if (m) { S.matches = m.events; S.updated = m.updated; }
-  if (p) S.players = p.players; if (n) { S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab'); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (tl) S.talents = tl.players;
+  if (p) S.players = p.players; if (n) { S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (tl) S.talents = tl.players;
 }
 
 // ---------- المباشر: يُسأل ESPN من المتصفح كل 30 ثانية ----------
@@ -103,7 +103,7 @@ const row = m => `<tr id="m${esc(m.id)}" class="${isLive(m) ? 'on' : ''}"><td cl
 <td class="mt"><div class="when"><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span><span>${D.format(new Date(m.date))}${m.state === 'pre' ? '' : `، ${T.format(new Date(m.date))}`}</span></div>${score(m, m.home)}${score(m, m.away)}</td><td class="ch">${tv(m)}</td></tr>`;
 const ago = d => { const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? `قبل ${Math.max(1, Math.round(h * 60))} د` : h < 24 ? `قبل ${Math.round(h)} س` : DS.format(new Date(d)); };
 const hot = n => n.hot && Date.now() - new Date(n.date) < 6 * 36e5;
-const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : 'logo.svg';
+const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.logo || '') ? n.logo : 'logo.svg';
 const picKind = n => n.pic?.f ? '' : 'crest-pic';
 const href = n => `#/story/${encodeURIComponent(n.id)}`;
 const lead = t => { const p = String(t || '').split(/\n+/)[0]; return p.length > 180 ? `${p.slice(0, 180).replace(/\s+\S*$/, '')}…` : p; };

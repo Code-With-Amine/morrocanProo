@@ -3,6 +3,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { COUNTRIES, LEAGUES, CUPS, tvPage } from '../config/leagues.mjs';
 import { LABELS, issues, hasRepo } from './issues.mjs';
 import { SECTIONS } from '../site/sections.js';
+import { autoNews } from './autonews.mjs';
 import { AR_NAMES, AR_TEAMS } from '../config/names.mjs';
 
 const DIR = process.env.DATA_DIR || 'site/data';
@@ -272,7 +273,11 @@ for (const p of store.players) p.photo = photos[p.name] || '';
 await arabicNames([...store.players.flatMap(p => [p.name, p.team]), ...matches.flatMap(m => [m.home.name, m.away.name])]);
 for (const p of store.players) { p.ar = ar(p.name); p.teamAr = ar(p.team); }
 for (const m of matches) { m.home.ar = ar(m.home.name); m.away.ar = ar(m.away.name); m.players.forEach(p => { p.ar = ar(p.name); }); m.goals.forEach(g => { g.ar = ar(g.name); }); }
-const list = await published(store.players, (await load('articles.json', { list: [] })).list);
+const before = (await load('articles.json', { list: [] })).list;
+const auto = await autoNews({ get, api: API, now, matches, old: before, problems });
+await findPhotos(auto.map(a => a.player || a.star));
+for (const a of auto) { const f = photos[a.player || a.star]; a.pic = f ? { f } : null; }
+const list = [...await published(store.players, before.filter(a => !a.auto)), ...auto].sort((a, b) => b.date.localeCompare(a.date));
 await save('players.json', store);
 await save('matches.json', { updated: now.toISOString(), events: matches });
 await save('articles.json', { updated: now.toISOString(), list });
