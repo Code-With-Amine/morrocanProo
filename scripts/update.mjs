@@ -84,29 +84,38 @@ async function crawlPlayers(old) {
   const uniq = new Map(players.map(p => [`${p.id}|${p.teamId}`, p]));
   return { players: [...uniq.values()], covered: covered.size };
 }
+const PREFIX = `PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/> PREFIX pq: <http://www.wikidata.org/prop/qualifier/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n`;
+async function sparql(q) {
+  const errs = [];
+  for (const base of ['https://query.wikidata.org/sparql', 'https://qlever.dev/api/wikidata', 'https://qlever.cs.uni-freiburg.de/api/wikidata']) {
+    try {
+      const r = await fetch(`${base}?query=${encodeURIComponent(PREFIX + q)}`, { signal: AbortSignal.timeout(65000), headers: { accept: 'application/sparql-results+json', 'user-agent': 'football-news-site/1.0' } });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return (await r.json()).results.bindings;
+    } catch (e) { errs.push(`${new URL(base).host}: ${e.message}`); }
+  }
+  throw new Error(errs.join(' | '));
+}
 async function wikidata() {
-  const q = `SELECT ?p ?pEn ?pAr ?t ?tEn ?tAr ?iso ?lAr ?lEn ?start WHERE {
- { SELECT ?p ?t ?iso ?start (SAMPLE(?lg) AS ?l) WHERE {
-  hint:Query hint:optimizer "None".
-  ?p wdt:P27 wd:Q1028. ?p wdt:P106 wd:Q937857.
-  ?p p:P54 ?s. ?s pq:P580 ?start. FILTER(?start >= "${now.getUTCFullYear() - 1}-06-01T00:00:00Z"^^xsd:dateTime)
-  FILTER NOT EXISTS { ?s pq:P582 ?e }
-  ?s ps:P54 ?t. ?p wdt:P21 wd:Q6581097. ?t wdt:P17/wdt:P297 ?iso. FILTER(?iso != "MA")
-  OPTIONAL { ?t wdt:P118 ?lg }
- } GROUP BY ?p ?t ?iso ?start }
- SERVICE wikibase:label { bd:serviceParam wikibase:language "en,fr,es,de,nl". ?p rdfs:label ?pEn. ?t rdfs:label ?tEn. ?l rdfs:label ?lEn. }
- OPTIONAL { ?p rdfs:label ?pAr. FILTER(LANG(?pAr)="ar") } OPTIONAL { ?t rdfs:label ?tAr. FILTER(LANG(?tAr)="ar") } OPTIONAL { ?l rdfs:label ?lAr. FILTER(LANG(?lAr)="ar") }
-} ORDER BY DESC(?start)`;
-  const j = await get(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, 'json', 2, 70000);
+  const rows = await sparql(`SELECT ?p ?t ?iso ?start WHERE {
+ ?p wdt:P27 wd:Q1028 . ?p wdt:P106 wd:Q937857 . ?p wdt:P21 wd:Q6581097 . ?p p:P54 ?s . ?s ps:P54 ?t . ?s pq:P580 ?start .
+ FILTER(?start >= "${now.getUTCFullYear() - 1}-06-01T00:00:00Z"^^xsd:dateTime) FILTER NOT EXISTS { ?s pq:P582 ?e }
+ ?t wdt:P17 ?c . ?c wdt:P297 ?iso . FILTER(?iso != "MA") } ORDER BY DESC(?start)`);
+  const qid = u => u.split('/').pop(), wd = l => [...new Set(l)].map(i => `wd:${i}`).join(' ');
+  const teams = rows.map(b => qid(b.t.value)), league = {}, label = {};
+  if (!rows.length) return [];
+  for (const b of await sparql(`SELECT ?t ?l WHERE { VALUES ?t { ${wd(teams)} } ?t wdt:P118 ?l }`)) league[qid(b.t.value)] ||= qid(b.l.value);
+  for (const b of await sparql(`SELECT ?e ?n WHERE { VALUES ?e { ${wd([...rows.map(b => qid(b.p.value)), ...teams, ...Object.values(league)])} } ?e rdfs:label ?n . FILTER(LANG(?n) = "en" || LANG(?n) = "ar" || LANG(?n) = "fr") }`))
+    (label[qid(b.e.value)] ||= {})[b.n['xml:lang']] = b.n.value;
   const seen = new Map();
-  for (const b of j.results.bindings) {
-    const v = k => b[k]?.value || '', id = v('p').split('/').pop();
-    if (seen.has(id)) continue;
-    const iso = v('iso').toLowerCase();
-    if (v('pAr')) names[v('pEn')] ||= v('pAr');
-    if (v('tAr')) names[v('tEn')] ||= v('tAr');
-    seen.set(id, { id, name: v('pEn'), team: v('tEn'), teamId: 'wd' + v('t').split('/').pop(), logo: '', slug: null,
-      league: v('lAr') || v('lEn') || 'دوري غير محدد', cc: iso === 'gb' ? 'gb-eng' : iso, tier: 0, pos: '', age: null, injured: false, src: 'wikidata', since: v('start').slice(0, 10) });
+  for (const b of rows) {
+    const id = qid(b.p.value), t = qid(b.t.value), P = label[id] || {}, T = label[t] || {}, L = label[league[t]] || {}, iso = b.iso.value.toLowerCase();
+    const name = P.en || P.fr || P.ar, team = T.en || T.fr || T.ar;
+    if (seen.has(id) || !name || !team) continue;
+    if (P.ar) names[name] ||= P.ar;
+    if (T.ar) names[team] ||= T.ar;
+    seen.set(id, { id, name, team, teamId: 'wd' + t, logo: '', slug: null, league: L.ar || L.en || 'دوري غير محدد', cc: iso === 'gb' ? 'gb-eng' : iso, tier: 0, pos: '', age: null, injured: false, src: 'wikidata', since: b.start.value.slice(0, 10) });
   }
   return [...seen.values()];
 }
