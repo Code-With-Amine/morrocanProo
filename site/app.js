@@ -20,10 +20,12 @@ const POS = { G: 'حارس', D: 'مدافع', M: 'وسط', F: 'مهاجم' };
 
 const S = { matches: [], players: [], countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
 async function pull() {
+  // قيم يحدّثها صاحب الموقع بيده في values.json وتسبق قيم المجموعة
+  const hand = await fetch('values.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => ({}));
   const j = f => fetch(`data/${f}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
   const [m, p, n, c, ch, lg, tl, ar, mk] = await Promise.all(['matches', 'players', 'articles', 'countries', 'channels', 'leagues', 'talents', 'arab', 'market'].map(j));
   if (m) { S.matches = m.events.filter(x => x.tv?.length); S.updated = m.updated; }
-  if (p) S.players = p.players; if (n) { S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (tl) S.talents = tl.players; if (ar) S.arabData = ar; if (mk) S.market = mk;
+  if (p) S.players = p.players; if (n) { S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (tl) S.talents = tl.players; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => hand[p.name] && hand[p.name] !== p.value ? { ...p, value: hand[p.name], prev: p.value } : p).sort((a, b) => b.value - a.value) };
 }
 
 // ---------- المباشر: يُسأل ESPN من المتصفح كل 30 ثانية ----------
@@ -234,7 +236,7 @@ ${LEAGUE_GROUPS.map(([e, t, keys]) => `<h2><span class="globe">${e}</span> ${t}<
     return `<div class="page"><h1>📈 بورصة اللاعبين</h1></div>
 <div class="tabs big"><a href="#/market" ${arabTab ? '' : 'aria-current="true"'}>${flag('ma')} المغاربة</a><a href="#/market/arab" ${arabTab ? 'aria-current="true"' : ''}>المحترفون العرب</a></div>
 ${arabTab && nats.length ? `<div class="tabs">${nats.map(c => `<a href="#/market/arab~${c}" ${c === cc ? 'aria-current="true"' : ''}>${flag(c)} ${esc(land(c))}</a>`).join('')}</div>` : ''}
-${list.length ? `<ol class="rows">${list.map(row).join('')}</ol><p class="note">تقديرات Transfermarkt، آخر تقييم متوفر <bdi>${esc(m.latest)}</bdi>.</p>` : none('بيانات القيم لم تُجمع بعد.')}`;
+${list.length ? `<ol class="rows">${list.map(row).join('')}</ol><p class="note">تقديرات Transfermarkt، آخر تقييم في البيانات <bdi>${esc(m.latest)}</bdi>، وبعض القيم محدثة يدوياً.</p>` : none('بيانات القيم لم تُجمع بعد.')}`;
   },
   lnews(key) {
     const cur = LEAGUE_NEWS.find(l => l[0] === key) || LEAGUE_NEWS.find(l => l[0] === S.leaguePick && S.league.some(n => n.league === l[0])) || LEAGUE_NEWS.find(l => S.league.some(n => n.league === l[0])) || LEAGUE_NEWS[0];
