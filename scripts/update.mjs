@@ -15,10 +15,10 @@ const save = (f, d) => writeFile(`${DIR}/${f}`, JSON.stringify(d));
 const norm = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const problems = [];
 
-async function get(url, type = 'json', tries = 3) {
+async function get(url, type = 'json', tries = 3, ms = 25000) {
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; football-news-site)' } });
+      const r = await fetch(url, { signal: AbortSignal.timeout(ms), headers: { 'user-agent': 'Mozilla/5.0 (compatible; football-news-site)' } });
       if (r.ok) return type === 'json' ? await r.json() : await r.text();
       if (r.status < 500 && r.status !== 429) throw Object.assign(new Error(`HTTP ${r.status}`), { final: true });
       throw new Error(`HTTP ${r.status}`);
@@ -86,14 +86,18 @@ async function crawlPlayers(old) {
 }
 async function wikidata() {
   const q = `SELECT ?p ?pEn ?pAr ?t ?tEn ?tAr ?iso ?lAr ?lEn ?start WHERE {
- ?p wdt:P27 wd:Q1028; wdt:P106 wd:Q937857; wdt:P21 wd:Q6581097; p:P54 ?s. ?s ps:P54 ?t; pq:P580 ?start.
- FILTER(?start >= "${now.getUTCFullYear() - 1}-06-01T00:00:00Z"^^xsd:dateTime) FILTER NOT EXISTS { ?s pq:P582 ?e }
- ?t wdt:P17 ?c. ?c wdt:P297 ?iso. FILTER(?iso != "MA")
- ?p rdfs:label ?pEn. FILTER(LANG(?pEn)="en") ?t rdfs:label ?tEn. FILTER(LANG(?tEn)="en")
- OPTIONAL { ?p rdfs:label ?pAr. FILTER(LANG(?pAr)="ar") } OPTIONAL { ?t rdfs:label ?tAr. FILTER(LANG(?tAr)="ar") }
- OPTIONAL { ?t wdt:P118 ?l. OPTIONAL { ?l rdfs:label ?lAr. FILTER(LANG(?lAr)="ar") } OPTIONAL { ?l rdfs:label ?lEn. FILTER(LANG(?lEn)="en") } }
+ { SELECT ?p ?t ?iso ?start (SAMPLE(?lg) AS ?l) WHERE {
+  hint:Query hint:optimizer "None".
+  ?p wdt:P27 wd:Q1028. ?p wdt:P106 wd:Q937857.
+  ?p p:P54 ?s. ?s pq:P580 ?start. FILTER(?start >= "${now.getUTCFullYear() - 1}-06-01T00:00:00Z"^^xsd:dateTime)
+  FILTER NOT EXISTS { ?s pq:P582 ?e }
+  ?s ps:P54 ?t. ?p wdt:P21 wd:Q6581097. ?t wdt:P17/wdt:P297 ?iso. FILTER(?iso != "MA")
+  OPTIONAL { ?t wdt:P118 ?lg }
+ } GROUP BY ?p ?t ?iso ?start }
+ SERVICE wikibase:label { bd:serviceParam wikibase:language "en,fr,es,de,nl". ?p rdfs:label ?pEn. ?t rdfs:label ?tEn. ?l rdfs:label ?lEn. }
+ OPTIONAL { ?p rdfs:label ?pAr. FILTER(LANG(?pAr)="ar") } OPTIONAL { ?t rdfs:label ?tAr. FILTER(LANG(?tAr)="ar") } OPTIONAL { ?l rdfs:label ?lAr. FILTER(LANG(?lAr)="ar") }
 } ORDER BY DESC(?start)`;
-  const j = await get(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`);
+  const j = await get(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, 'json', 2, 70000);
   const seen = new Map();
   for (const b of j.results.bindings) {
     const v = k => b[k]?.value || '', id = v('p').split('/').pop();
@@ -159,7 +163,7 @@ const MA_FEEDS = [
   ['nl', G('"Marokkaans international" OR "Marokkaanse international" voetbal', 'nl', 'NL')], ['pt', G('"internacional marroquino" futebol', 'pt-PT', 'PT')],
   ['tr', G('"Faslı futbolcu" OR "Faslı oyuncu"', 'tr', 'TR')], ['ar', G('المحترفين المغاربة OR "الدولي المغربي" كرة القدم', 'ar', 'MA')]];
 const STAR_FEEDS = [['en', 'en', 'GB'], ['fr', 'fr', 'FR'], ['es', 'es', 'ES'], ['it', 'it', 'IT'], ['de', 'de', 'DE']];
-const WORLD_FEEDS = [['en', 'BBC Sport', 'https://feeds.bbci.co.uk/sport/football/rss.xml'], ['en', 'The Guardian', 'https://www.theguardian.com/football/rss'],
+const WORLD_FEEDS = [['en', 'BBC Sport', 'https://feeds.bbci.co.uk/sport/football/rss.xml'],
   ['es', 'Marca', 'https://e00-marca.uecdn.es/rss/futbol.xml'], ['en', 'Sky Sports', 'https://www.skysports.com/rss/12040'], ['fr', "L'Équipe", 'https://dwh.lequipe.fr/api/edito/rss?path=/Football/'],
   ['en', '', G('football transfer OR "Champions League" OR "Premier League"', 'en', 'GB')]];
 const unent = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
