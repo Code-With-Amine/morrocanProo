@@ -19,7 +19,7 @@ const CONT = { europe: 'أوروبا', asia: 'آسيا', africa: 'أفريقيا
 const CAT = { injury: 'إصابات', transfer: 'انتقالات', quote: 'تصريحات', goal: 'أهداف', general: 'أخبار عامة' };
 const POS = { G: 'حارس', D: 'مدافع', M: 'وسط', F: 'مهاجم' };
 
-const S = { matches: [], players: [], arabs: [], pros: [], who: 'all', countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
+const S = { tvAll: [], wfans: [], talentPosts: [], vote: '', votes: null, newsNat: 'ma', matches: [], players: [], arabs: [], pros: [], who: 'all', countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
 async function pull() {
   // قيم يحدّثها صاحب الموقع بيده في values.json وتسبق قيم المجموعة
   const read = f => fetch(f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
@@ -28,20 +28,21 @@ async function pull() {
   const [m, p, n, c, ch, lg, tl, ar, mk, ap] = await Promise.all(['matches', 'players', 'articles', 'countries', 'channels', 'leagues', 'talents', 'arab', 'market', 'arabs'].map(j));
   if (ap) S.arabs = ap.players;
   const hand2 = await read('talents-hand.json');
-  if (m) { S.matches = m.events.filter(x => x.tv?.length); S.updated = m.updated; }
+  if (m) { S.tvAll = m.events.filter(x => x.tv?.length); S.matches = S.tvAll.filter(x => x.players.length || x.national); S.updated = m.updated; }
+  S.vote = (await read('vote.json')).url || '';
   if (tl) S.talents = [...tl.players, ...hand2.players || []];
-  if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => hand[p.name] && hand[p.name] !== p.value ? { ...p, value: hand[p.name], prev: p.value } : p).sort((a, b) => b.value - a.value) };
+  if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; S.wfans = n.list.filter(a => a.section === 'wfans'); S.talentPosts = n.list.filter(a => a.section === 'talent').map(a => ({ name: a.title, cc: a.nat || 'ma', age: a.age, club: a.club })); } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => hand[p.name] && hand[p.name] !== p.value ? { ...p, value: hand[p.name], prev: p.value } : p).sort((a, b) => b.value - a.value) };
 }
 
 // ---------- المباشر: يُسأل ESPN من المتصفح كل 30 ثانية ----------
 const soon = m => m.state !== 'post' && +new Date(m.date) < Date.now() + 10 * 6e4 && +new Date(m.date) > Date.now() - 5 * 36e5;
 async function live() {
-  const act = S.matches.filter(soon); if (!act.length || document.hidden) return;
+  const act = S.tvAll.filter(soon); if (!act.length || document.hidden) return;
   await Promise.all([...new Set(act.map(m => m.day))].map(async day => {
     try {
       const j = await (await fetch(`${API}/all/scoreboard?dates=${day}&limit=900`)).json();
       for (const e of j.events || []) {
-        const m = S.matches.find(x => x.id === String(e.id)), c = e.competitions?.[0]; if (!m || !c) continue;
+        const m = S.tvAll.find(x => x.id === String(e.id)), c = e.competitions?.[0]; if (!m || !c) continue;
         m.state = e.status.type.state; m.status = e.status.type.name; m.clock = e.status.displayClock;
         for (const x of c.competitors) m[x.homeAway].score = x.score;
         m.goals = (c.details || []).filter(d => d.scoringPlay && !d.ownGoal).flatMap(d => { const p = m.players.find(p => p.id === String(d.athletesInvolved?.[0]?.id)); return p ? [{ ...p, min: d.clock?.displayValue || '' }] : []; });
@@ -123,7 +124,7 @@ function story(n, short) {
 const slide = n => `<a class="slide news ${hot(n) ? 'hot' : ''}" href="${href(n)}"><img class="${picKind(n)}" src="${esc(pic(n, 960))}" alt="" referrerpolicy="no-referrer"><span class="cap"><b>${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</b><small>${ago(n.date)}</small></span></a>`;
 function game(m, top) {
   const a = arabTv(m)[0];
-  return `<a class="slide game ${top ? 'top-game' : ''}" href="#/matches/${esc(m.id)}"><span class="r"><b>${top ? 'أهم مباراة' : league(m.slug, m.league)}</b><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span></span>
+  return `<a class="slide game ${top ? 'top-game' : ''}" href="#/match/${esc(m.id)}"><span class="r"><b>${top ? 'أهم مباراة' : league(m.slug, m.league)}</b><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span></span>
 <span class="vs"><span>${crest(m.home)}<bdi>${esc(teamName(m, m.home))}</bdi></span><strong>${played(m) ? `<bdi dir="ltr">${esc(m.away.score)} - ${esc(m.home.score)}</bdi>` : 'ضد'}</strong><span>${crest(m.away)}<bdi>${esc(teamName(m, m.away))}</bdi></span></span>
 <span class="r"><span class="faces">${m.players.slice(0, 4).map(p => face(byId(p.id) || p)).join('')}<span>${m.players.slice(0, 2).map(p => esc(p.ar || p.name)).join('، ')}${m.players.length > 2 ? ` و${m.players.length - 2} غيرهم` : ''}</span></span></span>
 <span class="r foot3"><span>${top ? league(m.slug, m.league) : ''} ${dayKey(m.date) === dayKey(Date.now()) ? 'اليوم' : D.format(new Date(m.date))}</span>${a ? `<ul class="tiles">${tile(a)}</ul>` : ''}</span></a>`;
@@ -148,7 +149,6 @@ const media = n => /^[\w-]{11}$/.test(n.video || '') ? `<iframe class="vid" src=
   : n.pic?.f ? `<a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f)}" target="_blank" rel="noopener" title="المصور والرخصة"><img class="shot" src="${esc(file(n.pic.f, 960))}" alt="" loading="lazy"></a>` : '';
 const feature = n => `<article class="feature">${media(n)}<h3><a href="${href(n)}">${esc(n.title)}</a></h3><p>${esc(lead(n.text))}</p><small>${D.format(new Date(n.date))}</small></article>`;
 
-const newsTabs = cur => `<div class="tabs sub">${[['news', 'أخبار المحترفين'], ['lnews', 'الدوريات والمنتخبات'], ['arab', 'الكرة العربية'], ['world', 'الكرة العالمية'], ['reports', 'تقارير ومقالات'], ['tactics', 'تكتيك']].map(([k, v]) => `<a href="#/${k}" ${k === cur ? 'aria-current="true"' : ''}>${v}</a>`).join('')}</div>`;
 
 // شعار المسابقة أو الدوري (أو أول حرف إن لم يتوفر)
 const mark = (slug, n) => S.logos[slug] ? `<img src="${url(S.logos[slug])}" alt="" loading="lazy">` : `<span class="letter">${esc(n.replace(/^(دوري|الدوري|البطولة|كأس)\s+/, '').replace(/^ال/, '').charAt(0))}</span>`;
@@ -156,7 +156,30 @@ function show(sel, promise, fail) {
   promise.then(h => { const b = $(sel); if (b) b.innerHTML = h; }).catch(() => { const b = $(sel); if (b) b.innerHTML = none(fail); });
 }
 
+// مباريات الجولة: من ثلاثة أيام مضت إلى تسعة قادمة
+async function fixtures(slug) {
+  const ymd = t => new Date(t).toISOString().slice(0, 10).replaceAll('-', '');
+  const got = await Promise.all(Array.from({ length: 13 }, (_, i) => fetch(`${API}/${slug}/scoreboard?dates=${ymd(Date.now() + (i - 3) * DAY)}`).then(r => r.json())));
+  const events = [...new Map(got.flatMap(j => j.events || []).map(e => [e.id, e])).values()].sort((a, b) => a.date.localeCompare(b.date));
+  const days = {}; for (const e of events) (days[dayKey(e.date)] ||= []).push(e);
+  return Object.values(days).map(l => `<h3 class="group-title">${D.format(new Date(l[0].date))}</h3><ol class="fix">${l.map(e => {
+    const c = e.competitions[0].competitors, side = w => c.find(x => x.homeAway === w), pre = e.status.type.state === 'pre', m = S.tvAll.find(x => x.id === String(e.id));
+    const team = x => `<span class="tm"><img src="${url(x.team.logo)}" alt="" loading="lazy"><bdi>${esc(teamAr(x.team.displayName))}</bdi></span>`;
+    return `<li>${team(side('home'))}<strong>${pre ? T.format(new Date(e.date)) : `<bdi dir="ltr">${esc(side('away').score)} - ${esc(side('home').score)}</bdi>`}</strong>${team(side('away'))}${m ? `<a class="link" href="#/match/${esc(m.id)}">القنوات</a>` : ''}</li>`;
+  }).join('')}</ol>`).join('') || none('لا توجد مباريات مبرمجة في هذه الأيام.');
+}
 const lmark = k => { const [n, slug] = LGS[k], b = !slug && S.arabData[k]?.badge; return b ? `<img src="${url(b)}" alt="" loading="lazy">` : mark(slug, n); };
+
+// ---------- تصويت الجمهور ----------
+const CROWDS = [['الوداد', 'ma'], ['الرجاء', 'ma'], ['الأهلي', 'eg'], ['الزمالك', 'eg'], ['الترجي', 'tn'], ['الإفريقي', 'tn'], ['مولودية الجزائر', 'dz'], ['شباب بلوزداد', 'dz'], ['الهلال', 'sa'], ['النصر', 'sa'], ['الاتحاد', 'sa'], ['القوة الجوية', 'iq'], ['الوحدات', 'jo'], ['الفيصلي', 'jo']];
+// الأسبوع من الاثنين إلى الأحد، ومفتاحه تاريخ الاثنين
+const weekKey = n => { const d = new Date(Date.now() + n * 7 * DAY); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
+let votesAt = 0;
+function loadVotes(q = '') {
+  if (!S.vote || (!q && Date.now() - votesAt < 6e4)) return;
+  votesAt = Date.now();
+  fetch(S.vote + q).then(r => r.json()).then(v => { S.votes = v; if (location.hash.startsWith('#/fans')) render(); }).catch(() => {});
+}
 
 // ---------- الصفحات ----------
 const pages = {
@@ -171,17 +194,25 @@ ${daily() || S.fans[0] ? `<div class="cols">${daily() ? `<section><div class="he
 ${S.arab.length ? `<section><div class="head"><h2>أخبار الكرة العربية</h2><a href="#/arab">كل الأخبار</a></div>${S.arab.slice(0, 5).map(n => story(n)).join('')}</section>` : ''}`;
   },
   matches(arg) {
-    const now = Date.now(), days = [-1, 0, 1, 2, 3, 4, 5, 6, 7].map(i => now + i * DAY);
-    const nat = /^n-/.test(arg || '') ? arg.slice(2) : '', id = nat ? '' : arg;
-    if (id && id !== S.jump) { const m = S.matches.find(m => m.id === id); if (m) S.day = dayKey(m.date); }
-    const mine = S.matches.filter(m => !nat || hasNat(m, nat));
-    const list = mine.filter(m => dayKey(m.date) === S.day);
-    const today = cc => S.matches.filter(m => dayKey(m.date) === dayKey(now) && (!cc || hasNat(m, cc))).length;
-    const tile = (cc, icon, t, n) => `<a href="#/matches${cc ? `/n-${cc}` : ''}" ${cc === nat ? 'aria-current="true"' : ''}>${icon}<b>${t}</b><small>${n} اليوم</small></a>`;
-    return `<div class="page"><h1>${nat ? `مباريات المحترفين ${esc(NAT[nat]?.many || '')}` : 'مباريات اليوم والأيام القادمة'}</h1></div>
-<div class="logos mini nats">${tile('', '<span class="ball">⚽</span>', 'كل المباريات', today(''))}${NATS.filter(([cc]) => cc === 'ma' || S.matches.some(m => hasNat(m, cc))).map(([cc, , many]) => tile(cc, flag(cc), `المحترفون ${many}`, today(cc))).join('')}</div>
+    if (arg && !/^n-/.test(arg)) return pages.match(arg);
+    const nat = /^n-/.test(arg || '') ? arg.slice(2) : '', now = Date.now(), days = [-1, 0, 1, 2, 3, 4, 5, 6].map(i => now + i * DAY);
+    const mine = S.tvAll.filter(m => !nat || hasNat(m, nat)), list = mine.filter(m => dayKey(m.date) === S.day).sort((a, b) => a.date.localeCompare(b.date) || rank(b) - rank(a));
+    const nav = (cc, icon, t) => `<a href="#/matches${cc ? `/n-${cc}` : ''}" ${cc === nat ? 'aria-current="true"' : ''}>${icon}${t}</a>`;
+    const side = (m, t) => `<span class="tm">${crest(t)}<bdi>${esc(teamName(m, t))}</bdi>${played(m) ? `<b>${esc(t.score)}</b>` : ''}</span>`;
+    const line = m => {
+      const a = arabTv(m), ch = [...a, ...(m.tv || []).filter(c => !ARAB.test(c)).sort((x, y) => prio(x) - prio(y))], ps = m.players.filter(p => !nat || natOf(p) === nat);
+      return `<li class="${isLive(m) ? 'on' : ''}"><span class="t ${isLive(m) ? 'live' : ''}">${clock(m)}</span><a class="g" href="#/match/${esc(m.id)}"><small>${league(m.slug, m.league)}</small>${side(m, m.home)}${side(m, m.away)}</a>
+<a class="c" href="#/match/${esc(m.id)}" aria-label="كل القنوات الناقلة"><ul class="tiles">${ch.slice(0, 3).map(c => tile(c)).join('')}</ul><span class="link">كل القنوات (${ch.length})</span></a>${nat && ps.length ? people({ ...m, players: ps }) : ''}</li>`;
+    };
+    return `<div class="page"><h1>القنوات الناقلة للمباريات</h1></div>
+<div class="flaggrid">${nav('', '<span class="ball">⚽</span>', '<span>كل المباريات</span>')}${NATS.map(([cc, , many]) => nav(cc, flag(cc), `<span>${many}</span>`)).join('')}</div>
 <div class="tabs">${days.map((d, i) => { const k = dayKey(d), n = mine.filter(m => dayKey(m.date) === k).length; return `<button data-day="${k}" aria-pressed="${k === S.day}">${['أمس', 'اليوم', 'غداً'][i] || W.format(d)}<small>${DS.format(d)}، ${n}</small></button>`; }).join('')}</div>
-${list.length ? `<table><thead><tr><th>الدوري</th><th>اللاعبون</th><th>المباراة والتوقيت</th><th>القنوات الناقلة</th></tr></thead><tbody>${list.map(m => row(nat ? { ...m, players: m.players.filter(p => natOf(p) === nat) } : m)).join('')}</tbody></table><p class="note">أرقام القنوات من <a class="link" href="https://liveonsat.com/" target="_blank" rel="noopener">LiveOnSat</a>، وتُعلن عادة قبل المباراة بأيام قليلة.</p>` : none('لا توجد مباريات منقولة في هذا اليوم.')}`;
+${list.length ? `<ol class="tvlist">${list.map(line).join('')}</ol>` : none('لا توجد مباريات منقولة في هذا اليوم.')}`;
+  },
+  match(id) {
+    const m = S.tvAll.find(m => m.id === id);
+    if (!m) return none('هذه المباراة غير متوفرة. <a class="link" href="#/matches">كل المباريات</a>');
+    return `<p class="back"><a class="link" href="#/matches">رجوع إلى القنوات الناقلة</a></p><div class="matchpage"><div class="when">${league(m.slug, m.league)}<span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span><span>${D.format(new Date(m.date))}</span></div>${score(m, m.home)}${score(m, m.away)}${m.players.length ? people(m) : ''}${tv(m)}</div>`;
   },
   guide(arg) {
     const sel = /^n-/.test(arg || '') ? arg.slice(2) : arg ? '' : 'ma', cc = sel ? '' : arg;
@@ -200,11 +231,12 @@ ${list.length ? `<table><thead><tr><th>الدوري</th><th>اللاعبون</th
   },
   news(arg) {
     const all = [...S.ma, ...S.pros].sort((a, b) => b.date.localeCompare(a.date)), of = n => n.nat || (n.section === 'ma' ? 'ma' : '');
-    const who = /^n-/.test(arg || '') ? arg.slice(2) : 'all', mine = all.filter(n => who === 'all' || of(n) === who);
-    const list = mine.filter(n => S.cat === 'all' || n.cat === S.cat);
-    return `${newsTabs('news')}<div class="page"><h1>${who === 'all' ? 'أخبار المحترفين العرب' : `أخبار المحترفين ${esc(NAT[who]?.many || '')}`}</h1></div>
-<div class="tabs flags"><a href="#/news" ${who === 'all' ? 'aria-current="true"' : ''}>الكل</a>${NATS.filter(([c]) => c === 'ma' || all.some(n => of(n) === c)).map(([c, , many]) => `<a href="#/news/n-${c}" ${c === who ? 'aria-current="true"' : ''}>${flag(c)} ${many}</a>`).join('')}</div>
-<div class="tabs">${Object.entries({ all: 'الكل', ...CAT }).filter(([k]) => k === 'all' || mine.some(n => n.cat === k)).map(([k, v]) => `<button data-cat="${k}" aria-pressed="${k === S.cat}">${v}</button>`).join('')}</div>${feed(list)}`;
+    const who = /^n-/.test(arg || '') ? arg.slice(2) : S.newsNat; S.newsNat = who;
+    const mine = all.filter(n => of(n) === who), kinds = { all: 'الكل', transfer: 'انتقالات', goal: 'أهداف', general: 'أخبار عامة' };
+    const cat = kinds[S.cat] ? S.cat : 'all', list = mine.filter(n => cat === 'all' || (cat === 'general' ? !['transfer', 'goal'].includes(n.cat) : n.cat === cat));
+    return `<div class="page"><h1>أخبار المحترفين ${esc(NAT[who]?.many || '')}</h1></div>
+<div class="flaggrid">${NATS.map(([c, land]) => `<a href="#/news/n-${c}" ${c === who ? 'aria-current="true"' : ''}>${flag(c)}<span>${land}</span></a>`).join('')}</div>
+<div class="tabs">${Object.entries(kinds).map(([k, v]) => `<button data-cat="${k}" aria-pressed="${k === cat}">${v}</button>`).join('')}</div>${feed(list)}`;
   },
   credits: () => `<div class="page"><h1>المصادر</h1><p>النتائج والترتيب: ESPN. ترتيب الدوريات العربية: <a class="link" target="_blank" rel="noopener" href="https://en.wikipedia.org/">ويكيبيديا (CC BY-SA)</a>. شعارات الدوريات: TheSportsDB.</p><p>صور اللاعبين من Wikimedia Commons برخص حرة. اسم المصور والرخصة في صفحة كل صورة. الصور معروضة مقصوصة.</p></div><h2>صور الواجهة</h2><ul class="cred">${HERO.map(([, n, f, by, lic]) => `<li>${n}: <a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f)}">${esc(by)}، ${lic}</a></li>`).join('')}</ul><h2>صور اللاعبين والأخبار</h2><ul class="cred">${[...new Set([...S.players.map(p => p.photo), ...S.all.map(n => n.pic?.f)].filter(Boolean))].map(f => `<li><a class="link" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f)}"><bdi>${esc(f)}</bdi></a></li>`).join('')}</ul>`,
   story(id) {
@@ -230,21 +262,24 @@ ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${x.
   leagues: () => `<div class="page"><h1>الدوريات</h1><p>اضغط على الدوري لترى الترتيب والهدافين والفرق والكأس.</p></div>
 ${LEAGUE_GROUPS.map(([e, t, keys]) => `<h2><span class="globe">${e}</span> ${t}</h2><div class="logos mini">${keys.filter(k => LGS[k][1] || S.arabData[k]?.table).map(k => `<a href="#/league/${k}">${lmark(k)}<b>${esc(LGS[k][0])}</b></a>`).join('')}</div>`).join('')}`,
   league(arg) {
-    const [key, sec = 'table'] = String(arg || '').split('~'), l = LGS[key];
+    const [key, sec = 'fixtures'] = String(arg || '').split('~'), l = LGS[key];
     if (!l) return pages.leagues();
     const [title, slug, cup] = l, wiki = S.arabData[key];
-    const tabs = [['table', 'الترتيب'], ['scorers', 'الهدافون'], ['teams', 'الفرق'], ['cup', 'الكأس']];
+    const tabs = [['fixtures', 'مباريات الجولة'], ['table', 'الترتيب'], ['scorers', 'الهدافون'], ['teams', 'الفرق'], ['cup', 'الكأس']];
     const boxId = `#lg[data-k="${key}${sec}"]`;
     let body = '<p class="empty">جارٍ التحميل…</p>';
     if (sec === 'cup') {
       if (cup) show(boxId, loadCup(cup[0]).then(d => cupHtml(cup[0], d, S.open)), 'تعذر جلب بيانات الكأس.');
       else body = none('بيانات كأس هذا البلد غير متوفرة بعد.');
+    } else if (sec === 'fixtures') {
+      if (slug) show(boxId, fixtures(slug), 'تعذر جلب مباريات هذا الدوري.');
+      else body = none('مباريات هذا الدوري غير متوفرة بعد.');
     } else if (slug) {
       if (sec === 'scorers') show(boxId, espnScorers(slug).then(l => scorersHtml(l, teamAr)), 'لم تتوفر لائحة الهدافين.');
       else show(boxId, loadCup(slug).then(d => sec === 'teams' ? teamsHtml((d.table.children || []).flatMap(g => g.standings.entries.map(e => ({ name: teamAr(e.team.displayName), logo: e.team.logos?.[0]?.href }))).sort((a, b) => a.name.localeCompare(b.name))) : cupHtml(slug, d, S.open)), 'تعذر جلب ترتيب هذا الدوري.');
     } else body = !wiki?.table ? none('لم تصل بيانات هذا الدوري بعد.') : `${sec === 'scorers' ? scorersHtml(wiki.scorers) : sec === 'teams' ? teamsHtml(wiki.table.map(t => ({ name: t.ar || t.name })).sort((a, b) => a.name.localeCompare(b.name))) : wikiTable(wiki)}`;
-    return `<p class="back"><a class="link" href="#/leagues">كل الدوريات</a></p><div class="pair"><a href="#/league/${key}" ${sec === 'cup' ? '' : 'aria-current="true"'}>${lmark(key)}<b>${esc(title)}</b></a>${cup ? `<a href="#/league/${key}~cup" ${sec === 'cup' ? 'aria-current="true"' : ''}>${mark(cup[0], cup[1])}<b>${esc(cup[1])}</b></a>` : ''}</div>
-<div class="tabs">${tabs.map(([k, v]) => `<a href="#/league/${key}${k === 'table' ? '' : `~${k}`}" ${k === sec ? 'aria-current="true"' : ''}>${v}</a>`).join('')}</div><div id="lg" data-k="${key}${sec}">${body}</div>`;
+    return `<p class="back"><a class="link" href="#/leagues">كل الدوريات</a></p><div class="pair"><a href="#/league/${key}~table" ${sec === 'cup' ? '' : 'aria-current="true"'}>${lmark(key)}<b>${esc(title)}</b></a>${cup ? `<a href="#/league/${key}~cup" ${sec === 'cup' ? 'aria-current="true"' : ''}>${mark(cup[0], cup[1])}<b>${esc(cup[1])}</b></a>` : ''}</div>
+<div class="tabs wrapped">${tabs.map(([k, v]) => `<a href="#/league/${key}${k === 'fixtures' ? '' : `~${k}`}" ${k === sec ? 'aria-current="true"' : ''}>${v}</a>`).join('')}</div><div id="lg" data-k="${key}${sec}">${body}</div>`;
   },
   market(arg) {
     const m = S.market, [tab, pick] = String(arg || '').split('~');
@@ -255,8 +290,8 @@ ${LEAGUE_GROUPS.map(([e, t, keys]) => `<h2><span class="globe">${e}</span> ${t}<
     const list = all.filter(p => p.cc === cc);
     const row = (p, i) => { const known = S.players.find(x => norm(x.name) === norm(p.name)), d = p.prev ? p.value - p.prev : 0; return `<li><span class="n">${i + 1}</span>${face({ name: p.name, ar: known?.ar || p.ar, photo: known?.photo || p.photo })}<span class="who"><b><bdi>${esc(known?.ar || p.ar || p.name)}</bdi></b><small><bdi>${esc(teamAr(p.team))}</bdi></small></span><span class="end"><strong>${money(p.value)}</strong>${d > 0 ? `<i class="up">▲ ${money(d)}</i>` : d < 0 ? `<i class="down">▼ ${money(-d)}</i>` : '<i>=</i>'}</span></li>`; };
     return `<div class="page"><h1>📈 بورصة اللاعبين</h1></div>
-<div class="tabs flags">${nats.map(c => `<a href="#/market/${c}" ${c === cc ? 'aria-current="true"' : ''}>${flag(c)} ${NAT[c].land}</a>`).join('')}</div>
-${list.length ? `<ol class="rows">${list.map(row).join('')}</ol><p class="note">تقديرات Transfermarkt، آخر تقييم في البيانات <bdi>${esc(m.latest)}</bdi>، وبعض القيم محدثة يدوياً.</p>` : none('بيانات القيم لم تُجمع بعد.')}`;
+<div class="flaggrid">${nats.map(c => `<a href="#/market/${c}" ${c === cc ? 'aria-current="true"' : ''}>${flag(c)}<span>${NAT[c].land}</span></a>`).join('')}</div>
+${list.length ? `<ol class="rows">${list.map(row).join('')}</ol>` : none('بيانات القيم لم تُجمع بعد.')}`;
   },
   fifa(tab) {
     const scopes = [['all', 'العالم'], ['arab', 'المنتخبات العربية'], ['caf', 'أفريقيا'], ['afc', 'آسيا'], ['uefa', 'أوروبا'], ['conmebol', 'أمريكا الجنوبية'], ['concacaf', 'أمريكا الشمالية'], ['ofc', 'أوقيانوسيا']];
@@ -272,26 +307,34 @@ ${list.length ? `<ol class="rows">${list.map(row).join('')}</ol><p class="note">
     return `<div class="page"><h1>لقطة اليوم</h1><p>لقطة طريفة كل يوم، تتغير في العاشرة ليلاً بتوقيت المغرب.</p></div>
 ${now ? feature(now) : none('لم تُنشر أي لقطة بعد.')}${past.length ? `<h2>لقطات سابقة</h2><div class="shelf">${past.map(feature).join('')}</div>` : ''}`;
   },
-  fans: () => `<div class="page"><h1>أحسن جمهور</h1><p>جمهور الأسبوع: تيفو أو أهزوجة أو مشهد من المدرجات.</p></div>
-${S.fans.length ? feature(S.fans[0]) : none('لم يُختر جمهور بعد.')}${S.fans.length > 1 ? `<h2>الأسابيع السابقة</h2><div class="shelf">${S.fans.slice(1).map(feature).join('')}</div>` : ''}`,
+  fans() {
+    const week = weekKey(0), mine = localStorage.getItem(`vote-${week}`);
+    loadVotes();
+    const top = w => { const v = Object.entries(S.votes?.[w] || {}).sort((a, b) => b[1] - a[1])[0]; return v ? `<strong>${esc(v[0])}</strong><small>${v[1]} صوتاً</small>` : '<small>لا توجد أصوات</small>'; };
+    return `<div class="page"><h1>أحسن جمهور</h1><p>صوّت لأحسن جمهور عربي هذا الأسبوع. يُغلق التصويت مساء الأحد.</p></div>
+${S.vote ? `<div class="winners"><div><span>المتصدر هذا الأسبوع</span>${top(week)}</div><div><span>الفائز الأسبوع الماضي</span>${top(weekKey(-1))}</div></div>` : ''}
+<div class="poll">${CROWDS.map(([n, cc]) => { const all = Object.values(S.votes?.[week] || {}).reduce((a, b) => a + b, 0), v = S.votes?.[week]?.[n] || 0; return `<button data-vote="${n}" aria-pressed="${mine === n}" ${mine || !S.vote ? 'disabled' : ''}>${flag(cc)}<span>${n}</span>${S.vote && all ? `<b>${Math.round(v * 100 / all)}%</b><i style="width:${v * 100 / all}%"></i>` : ''}</button>`; }).join('')}</div>
+${S.vote ? (mine ? '<p class="note">سُجل صوتك لهذا الأسبوع.</p>' : '') : '<p class="note">التصويت سيُفتح قريباً.</p>'}
+${S.fans.length ? `<h2>من مدرجات العرب</h2><div class="shelf">${S.fans.map(feature).join('')}</div>` : ''}<h2>الجماهير العالمية</h2>${S.wfans.length ? `<div class="shelf">${S.wfans.map(feature).join('')}</div>` : none('لم يُنشر شيء هنا بعد.')}`;
+  },
   lnews(key) {
     const cur = LEAGUE_NEWS.find(l => l[0] === key) || LEAGUE_NEWS.find(l => l[0] === S.leaguePick && S.league.some(n => n.league === l[0])) || LEAGUE_NEWS.find(l => S.league.some(n => n.league === l[0])) || LEAGUE_NEWS[0];
     S.leaguePick = cur[0];
     const has = x => S.league.some(n => n.league === x[0]);
     const group = (t, l) => `<h3 class="group-title">${t}</h3><div class="tabs wrapped">${l.map(x => `<a href="#/lnews/${x[0]}" ${x[0] === cur[0] ? 'aria-current="true"' : ''}>${league(x[2], x[1])}</a>`).join('')}</div>`;
-    return `${newsTabs('lnews')}<div class="page"><h1>أخبار الدوريات والمنتخبات</h1></div>${group('الدوريات الأوروبية', EURO)}${group('الكرة العربية: الدوريات والمنتخبات', ARABL)}<h2>${league(cur[2], cur[1])}</h2>${feed(S.league.filter(n => n.league === cur[0]))}`;
+    return `<div class="page"><h1>أخبار الدوريات والمنتخبات</h1></div>${group('الدوريات الأوروبية', EURO)}${group('الكرة العربية: الدوريات والمنتخبات', ARABL)}<h2>${league(cur[2], cur[1])}</h2>${feed(S.league.filter(n => n.league === cur[0]))}`;
   },
-  reports: () => `${newsTabs('reports')}<div class="page"><h1>تقارير ومقالات</h1><p>خلاصات لتقارير ومقالات من الصحافة العربية والعالمية، مع ذكر المصدر.</p></div>${feed(S.reports)}`,
-  tactics: () => `${newsTabs('tactics')}<div class="page"><h1>تكتيك</h1><p>خطط وقراءات فنية وحوارات مع المدربين.</p></div>${S.tactics.length ? `<div class="shelf">${S.tactics.map(feature).join('')}</div>` : none('لم يُنشر شيء في هذا القسم بعد.')}`,
+  reports: () => `<div class="page"><h1>تقارير ومقالات</h1><p>خلاصات لتقارير ومقالات من الصحافة العربية والعالمية، مع ذكر المصدر.</p></div>${feed(S.reports)}`,
+  tactics: () => `<div class="page"><h1>تكتيك</h1><p>خطط وقراءات فنية وحوارات مع المدربين.</p></div>${S.tactics.length ? `<div class="shelf">${S.tactics.map(feature).join('')}</div>` : none('لم يُنشر شيء في هذا القسم بعد.')}`,
   talents(arg) {
     const cc = NAT[arg] ? arg : 'ma';
-    const list = S.talents.filter(p => p.cc === cc).sort((a, b) => ((b.goals || 0) + (b.assists || 0)) - ((a.goals || 0) + (a.assists || 0)) || (b.apps || 0) - (a.apps || 0) || a.age - b.age);
+    const list = [...S.talents, ...S.talentPosts].filter(p => p.cc === cc).sort((a, b) => ((b.goals || 0) + (b.assists || 0)) - ((a.goals || 0) + (a.assists || 0)) || (b.apps || 0) - (a.apps || 0) || a.age - b.age);
     return `<div class="page"><h1><bdi>Scouting</bdi></h1><p>مواهب واعدة عمرها 16 سنة أو أقل، من كأس العالم لأقل من 17 سنة 2026 وتقارير صحفية.</p></div>
-<div class="tabs flags">${NATS.filter(([c]) => c === 'ma' || S.talents.some(p => p.cc === c)).map(([c, l]) => `<a href="#/talents/${c}" ${c === cc ? 'aria-current="true"' : ''}>${flag(c)} سكاوت ${l}</a>`).join('')}</div>
-${list.length ? `<ol class="rows">${list.map((p, i) => `<li><span class="n">${i + 1}</span>${flag(p.cc)}<span class="who"><b><bdi>${esc(p.name)}</bdi></b><small>${[POS[p.pos], `${p.age} سنة`, p.club && esc(p.club)].filter(Boolean).join('، ')}</small></span><span class="end">${p.source ? `<a class="link" target="_blank" rel="noopener" href="${url(p.source)}">المصدر</a>` : `<strong>${p.goals ?? 0} أهداف</strong><i>${p.apps ?? 0} مباريات</i>`}</span></li>`).join('')}</ol>` : none('لم تُجمع القائمة بعد.')}`;
+<div class="flaggrid">${NATS.map(([c, l]) => `<a href="#/talents/${c}" ${c === cc ? 'aria-current="true"' : ''}>${flag(c)}<span>سكاوت ${l}</span></a>`).join('')}</div>
+${list.length ? `<ol class="rows">${list.map((p, i) => `<li><span class="n">${i + 1}</span>${flag(p.cc)}<span class="who"><b><bdi>${esc(p.name)}</bdi></b><small>${[POS[p.pos], p.age && `${p.age} سنة`, p.club && esc(p.club)].filter(Boolean).join('، ')}</small></span><span class="end">${!p.source && p.apps == null ? '' : p.source ? `<a class="link" target="_blank" rel="noopener" href="${url(p.source)}">المصدر</a>` : `<strong>${p.goals ?? 0} أهداف</strong><i>${p.apps ?? 0} مباريات</i>`}</span></li>`).join('')}</ol>` : none('لا توجد مواهب مسجلة لهذا البلد بعد.')}`;
   },
-  arab: () => `${newsTabs('arab')}<div class="page"><h1>أخبار الكرة العربية</h1><p>الدوريات والمنتخبات العربية ومسابقات الأندية.</p></div>${feed(S.arab)}`,
-  world: () => `${newsTabs('world')}<div class="page"><h1>كرة القدم العالمية</h1><p>آخر الأخبار وأرشيفها.</p></div>${feed(S.world)}`,
+  arab: () => `<div class="page"><h1>أخبار الكرة العربية</h1><p>الدوريات والمنتخبات العربية ومسابقات الأندية.</p></div>${feed(S.arab)}`,
+  world: () => `<div class="page"><h1>كرة القدم العالمية</h1><p>آخر الأخبار وأرشيفها.</p></div>${feed(S.world)}`,
 };
 const feed = l => (l.slice(0, S.shown).map(n => story(n)).join('') || none('لا توجد أخبار في هذا القسم حالياً.')) + (l.length > S.shown ? '<p><button class="btn" data-more>عرض المزيد</button></p>' : '');
 const landLink = (cc, n) => `<a class="${n ? '' : 'zero'}" href="#/guide/${esc(cc)}">${flag(cc)}${esc(land(cc))}<span>${n || ''}</span></a>`;
@@ -309,7 +352,7 @@ const card = p => `<li class="player">${face(p, 'photo')}<div><b>${esc(p.ar || p
 function clubs(ps) {
   const by = {}; ps.forEach(p => (by[p.teamId] ||= []).push(p));
   return Object.values(by).map(l => { const p = l[0], nx = S.matches.find(m => m.state !== 'post' && [m.home.id, m.away.id].includes(p.teamId));
-    return `<section class="club"><div class="clubhead"><h3 class="tm">${p.logo ? `<img src="${url(p.logo)}" alt="" loading="lazy">` : ''}<bdi>${esc(clubName(p))}</bdi></h3>${nx ? `<a class="link" href="#/matches/${esc(nx.id)}"><bdi>${esc(teamName(nx, nx.home))}</bdi> ضد <bdi>${esc(teamName(nx, nx.away))}</bdi>، ${D.format(new Date(nx.date))} ${T.format(new Date(nx.date))}</a>` : ''}</div><ul class="squad">${l.map(card).join('')}</ul>${p.src === 'wikidata' ? '<p class="note">المصدر ويكي بيانات، وقد يتأخر تحديثه.</p>' : ''}</section>`; }).join('');
+    return `<section class="club"><div class="clubhead"><h3 class="tm">${p.logo ? `<img src="${url(p.logo)}" alt="" loading="lazy">` : ''}<bdi>${esc(clubName(p))}</bdi></h3>${nx ? `<a class="link" href="#/match/${esc(nx.id)}"><bdi>${esc(teamName(nx, nx.home))}</bdi> ضد <bdi>${esc(teamName(nx, nx.away))}</bdi>، ${D.format(new Date(nx.date))} ${T.format(new Date(nx.date))}</a>` : ''}</div><ul class="squad">${l.map(card).join('')}</ul>${p.src === 'wikidata' ? '<p class="note">المصدر ويكي بيانات، وقد يتأخر تحديثه.</p>' : ''}</section>`; }).join('');
 }
 function scorers() {
   const l = S.players.filter(p => p.goals > 0).sort((a, b) => b.goals - a.goals || (a.apps ?? 99) - (b.apps ?? 99)).slice(0, 10);
@@ -325,21 +368,28 @@ ${Object.entries(rest).map(([n, l]) => `<section class="division"><h2>${league(l
 }
 
 // ---------- الإطار ----------
+const menuButton = $('.burger');
+function menu(open) { document.body.classList.toggle('menu-open', open); menuButton.setAttribute('aria-expanded', open); }
+menuButton.addEventListener('click', () => menu(!document.body.classList.contains('menu-open')));
+$('.shade').addEventListener('click', () => menu(false));
+$('header nav').addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 function render(keep) {
   const [, p = '', arg] = location.hash.split('/'), page = pages[p] ? p : '';
-  const act = document.activeElement?.classList.contains('find'); if (keep && (act || ['news', 'arab', 'world', 'story', 'cups', 'moment', 'fans', 'leagues', 'league', 'lnews', 'market', 'reports', 'tactics', 'talents', 'fifa'].includes(page))) return;
+  const act = document.activeElement?.classList.contains('find'); if (keep && (act || ['news', 'arab', 'world', 'story', 'cups', 'moment', 'fans', 'match', 'leagues', 'league', 'lnews', 'market', 'reports', 'tactics', 'talents', 'fifa'].includes(page))) return;
   const pos = keep ? [...main.querySelectorAll('.track')].map(t => [t.id, t.scrollLeft]) : [];
   main.innerHTML = pages[page](arg && decodeURIComponent(arg));
   pos.forEach(([id, x]) => { const t = document.getElementById(id); if (t) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; } });
-  document.querySelectorAll('header nav a').forEach(a => a.getAttribute('href') === `#/${['arab', 'world', 'reports', 'tactics', 'story'].includes(page) ? 'news' : page === 'league' ? 'leagues' : page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  menu(false);
+  document.querySelectorAll('header nav a').forEach(a => a.getAttribute('href') === `#/${page === 'arab' ? 'lnews' : page === 'story' ? 'news' : page === 'league' ? 'leagues' : page === 'match' ? 'matches' : page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (page === 'matches' && arg && S.jump !== arg) { S.jump = arg; $(`#m${CSS.escape(arg)}`)?.scrollIntoView({ block: 'center' }); }
   $('#mast').hidden = page !== '';
-  const five = S.all.filter(n => !['moment', 'fans'].includes(n.section)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5), k = five.map(n => n.id + hot(n)).join(), tk = $('#ticker');
+  const five = S.all.filter(n => !['moment', 'fans', 'wfans', 'talent'].includes(n.section)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5), k = five.map(n => n.id + hot(n)).join(), tk = $('#ticker');
   tk.hidden = !five.length;
   if (five.length && tk.dataset.k !== k) { tk.dataset.k = k; const l = (h) => five.map(n => `<a ${h ? 'aria-hidden="true" tabindex="-1"' : ''} class="${hot(n) ? 'hot' : ''}" href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a>`).join(''); tk.innerHTML = `<b>آخر الأخبار</b><div class="belt"><div class="run">${l()}${l(1)}</div></div>`; }
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
-  if (i.closest('.slot')) i.closest('.slot').remove(); else if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'img/icon-512.png'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
+  if (i.closest('.reel')) i.closest('figure').remove(); else if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'img/icon-512.png'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
 addEventListener('hashchange', () => { S.shown = 30; if (!location.hash.startsWith('#/matches/')) S.jump = null; const y = scrollY; render(); if (/^#\/(lnews|fifa|market\/|talents\/|guide\/n-|news\/|matches\/n-|league\/[a-z]+~)/.test(location.hash)) scrollTo(0, y); else if (!S.jump) scrollTo(0, 0); });
 // ---------- الكاروسيل ----------
 let rest = 0; // بعد أي لمسة من الزائر نتوقف عن التمرير الآلي 20 ثانية
@@ -356,6 +406,7 @@ for (const ev of ['touchstart', 'wheel', 'pointerdown']) main.addEventListener(e
 main.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) S.open[e.target.open ? 'add' : 'delete'](id); }, true);
 main.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.vote) { localStorage.setItem(`vote-${weekKey(0)}`, b.dataset.vote); loadVotes(`?week=${weekKey(0)}&club=${encodeURIComponent(b.dataset.vote)}`); return render(); }
   if (b.dataset.car) return step(b.dataset.car, +b.dataset.step);
   if (b.dataset.day) { S.day = b.dataset.day; S.jump = location.hash.split('/')[2]; }
   if (b.dataset.cat) { S.cat = b.dataset.cat; S.shown = 30; }
@@ -366,25 +417,14 @@ main.addEventListener('click', e => {
 main.addEventListener('change', e => { if (e.target.matches('.nat-pick')) { S.nat = e.target.value; render(); } if (e.target.matches('.cup-pick')) location.hash = `#/cups/${e.target.value}`; });
 main.addEventListener('input', e => { if (e.target.matches('.find')) { S.q = e.target.value; $('#found').innerHTML = found(S.countries); } });
 const HERO = [["hakimi", "أشرف حكيمي", "FC Salzburg gegen Paris Saint-Germain UEFA Champions League 58.jpg", "Werner100359", "CC BY-SA 4.0"], ["brahim", "إبراهيم دياز", "Brahim Diaz France v Morocco 9 July 2026-107.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["aguerd", "نايف أكرد", "Nayef Aguerd vs Niger, 5 Sept 2025.jpg", "Laloumance", "CC BY 4.0"], ["mazraoui", "نصير مزراوي", "Noussair Mazraoui Brazil V Morocco 13 June 2026-98.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["bouaddi", "أيوب بوعدي", "Ayyoub Bouaddi Brazil V Morocco 13 June 2026-164.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["bounou", "ياسين بونو", "Yassine Bounou Brazil V Morocco 13 June 2026-169.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["khannouss", "بلال الخنوس", "Bilal El Khannouss Brazil V Morocco 13 June 2026-91.jpg", "Bryan Berlin", "CC BY-SA 4.0"]];
-// البانر: كل 3 ثوانٍ تذوب صورة خانة واحدة في صورة لاعب غير ظاهر
-const crew = $('#mast .crew'), shot = i => `<img data-i="${i}" src="${HERO[i][0] ? `img/${HERO[i][0]}.webp` : esc(file(HERO[i][2], 500))}" alt="${esc(HERO[i][1])}">`;
-const waiting = []; let turn = 0;
-// صور النجوم العرب من Wikimedia Commons، بالتناوب مع صور المغاربة المحفوظة
+// البانر: شريط لصور المحترفين العرب يمر باستمرار
 async function banner() {
   const photos = await fetch('data/photos.json').then(r => r.json()).catch(() => ({}));
-  const local = HERO.map((_, i) => i), stars = STARS.filter(([n]) => photos[n]).map(([n, ar]) => HERO.push(['', ar, photos[n]]) - 1);
-  const order = local.flatMap((i, k) => stars[k] == null ? [i] : [i, stars[k]]).concat(stars.slice(local.length));
-  crew.innerHTML = order.slice(0, 5).map(i => `<div class="slot">${shot(i)}</div>`).join('');
-  waiting.push(...order.slice(5));
+  const local = HERO.map(h => [`img/${h[0]}.webp`, h[1]]), stars = STARS.filter(([n]) => photos[n]).map(([n, ar]) => [file(photos[n], 400), ar]);
+  const all = local.flatMap((x, i) => stars[i] ? [x, stars[i]] : [x]).concat(stars.slice(local.length));
+  const cards = copy => all.map(([src, name]) => `<figure ${copy ? 'aria-hidden="true"' : ''}><img src="${esc(src)}" alt="${esc(name)}"><figcaption>${esc(name)}</figcaption></figure>`).join('');
+  $('#mast .crew').innerHTML = `<div class="reel" style="animation-duration:${all.length * 5}s">${cards()}${cards(true)}</div>`;
 }
-setInterval(() => {
-  if (document.hidden || $('#mast').hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  const shown = [...crew.children].filter(s => s.offsetWidth), slot = shown[(turn++ * 2) % shown.length]; if (!slot) return;
-  if (!waiting.length) return;
-  const old = slot.lastElementChild, next = waiting.shift(); waiting.push(+old.dataset.i);
-  slot.insertAdjacentHTML('beforeend', shot(next)); const img = slot.lastElementChild; img.className = 'enter';
-  img.decode().catch(() => {}).then(() => { img.classList.remove('enter'); setTimeout(() => old.remove(), 1500); });
-}, 3000);
 banner();
 await pull(); render(); live(); lineups().then(() => render(true));
 setInterval(live, 3e4);

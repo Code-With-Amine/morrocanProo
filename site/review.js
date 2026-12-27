@@ -1,4 +1,6 @@
 import { SECTIONS, LEAGUE_NEWS } from './sections.js';
+import { NATS } from './nats.js';
+const natSelect = v => `<label>الجنسية (لأخبار المحترفين والمواهب)<select name="nat"><option value="">بدون</option>${options(Object.fromEntries(NATS.map(n => [n[0], n[1]])), v)}</select></label>`;
 // صفحة المراجعة: تقرأ المسودات من GitHub Issues وتنشرها برمز صاحب المستودع (يبقى في هذا المتصفح فقط)
 const REPO = 'Code-With-Amine/morrocanProo', OWNER = REPO.split('/')[0].toLowerCase();
 const leagueSelect = v => `<label>الدوري (لقسم أخبار الدوريات)<select name="league"><option value="">بدون</option>${options(Object.fromEntries(LEAGUE_NEWS.map(l => [l[0], l[1]])), v)}</select></label>`;
@@ -20,16 +22,18 @@ const explain = e => e.status === 401 ? 'الرمز غير صالح أو انت�
 const options = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
 const ytId = v => String(v).match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/)?.[1] || (/^[\w-]{11}$/.test(v) ? v : '');
 const media = m => `<label>رابط فيديو يوتيوب (اختياري)<input type="text" name="video" dir="ltr" value="${m.video ? `https://youtu.be/${esc(m.video)}` : ''}"></label>
-<label>اسم ملف الصورة في Wikimedia Commons (اختياري)<input type="text" name="photo" dir="ltr" value="${esc(m.photo || '')}"></label>`;
+<label>صورة: رابط https أو اسم ملف في Wikimedia Commons (اختياري)<input type="text" name="photo" dir="ltr" value="${esc(m.photo || '')}"></label>`;
 const extra = f => ({ video: ytId(f.get('video').trim()), photo: f.get('photo').trim().replace(/^File:/, '') });
-const creator = `<details class="adder"><summary>إضافة خبر أو لقطة أو فيديو تكتيك بنفسك</summary><form class="draft new">
-<label>القسم<select name="section">${options(SECTIONS, 'moment')}</select></label>${leagueSelect('')}
+const creator = `<details class="adder" open><summary>كتابة مقال أو خبر جديد</summary><form class="draft new">
+<label>القسم<select name="section">${options(SECTIONS, 'ma')}</select></label><label>النوع<select name="category">${options(CAT, 'general')}</select></label>${natSelect('')}${leagueSelect('')}
+<p class="note">لإضافة موهبة: اختر قسم «موهبة»، واكتب اسم اللاعب في العنوان، واختر جنسيته.</p>
+<label>العمر (للمواهب)<input type="number" name="age" min="8" max="16"></label><label>النادي (للمواهب)<input type="text" name="club" maxlength="60"></label>
 <label>العنوان<input type="text" name="title" required maxlength="200"></label><label>الوصف<textarea name="body" required></textarea></label>${media({})}
 <div class="row"><button class="go">نشر</button></div></form></details>`;
 async function create(form) {
   const f = new FormData(form), button = form.querySelector('button'); button.disabled = true;
   try {
-    const meta = { section: f.get('section'), league: f.get('league') || null, category: 'general', ...extra(f), publishedAt: new Date().toISOString() };
+    const meta = { section: f.get('section'), league: f.get('league') || null, category: f.get('category'), nat: f.get('nat') || null, age: +f.get('age') || null, club: f.get('club').trim() || null, ...extra(f), publishedAt: new Date().toISOString() };
     const i = await api(`repos/${REPO}/issues`, 'POST', { title: f.get('title').trim(), body: format(f.get('body').trim().replace(/\r/g, ''), meta), labels: ['منشور'] });
     await api(`repos/${REPO}/issues/${i.number}`, 'PATCH', { state: 'closed' });
     form.reset(); msg.textContent = 'نُشر. سيظهر في الموقع خلال بضع دقائق.';

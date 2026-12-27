@@ -38,3 +38,16 @@ function sync() {
   mirror_('Published', ['date', 'section', 'title'],
     get_('articles').list.map(a => [a.date, a.section, a.title]));
 }
+
+// تصويت أحسن جمهور: انشر السكريبت كـ Web app (Execute as: Me ، Access: Anyone) وضع رابطه في site/vote.json
+function doGet(e) {
+  const sheet = tab_('Votes', ['week', 'club']);
+  const week = e.parameter.week || '', club = e.parameter.club || '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(week) && club && club.length < 40 && !/^[=+\-@]/.test(club)) {
+    const lock = LockService.getScriptLock(); lock.waitLock(5000);
+    sheet.appendRow(["'" + week, club]); lock.releaseLock();
+  }
+  const out = {};
+  sheet.getDataRange().getDisplayValues().slice(1).forEach(([w, c]) => { out[w] = out[w] || {}; out[w][c] = (out[w][c] || 0) + 1; });
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}

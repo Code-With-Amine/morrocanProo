@@ -102,6 +102,6 @@ export function fifaHtml(list, filter) {
   if (!rows.length) return '<p class="empty">لا توجد بيانات.</p>';
   return `<section class="group wide"><div class="scroll"><table class="std rank"><thead><tr><th>#</th><th>المنتخب</th><th>التغير</th><th>النقاط</th></tr></thead><tbody>${rows.map(x => {
     const move = x.PrevRank - x.Rank, n = x.TeamName?.[0]?.Description || x.IdCountry;
-    return `<tr class="${x.IdCountry === 'MAR' ? 'home' : ''}"><td>${esc(x.Rank)}</td><td><span class="tm"><img src="${FIFA}/picture/flags-sq-2/${esc(x.IdCountry)}" alt="" loading="lazy"><bdi>${esc(n)}</bdi></span></td><td class="${move > 0 ? 'up' : move < 0 ? 'down' : ''}">${move > 0 ? `▲ ${move}` : move < 0 ? `▼ ${-move}` : '='}</td><td>${Number(x.TotalPoints).toFixed(2)}</td></tr>`;
+    return `<tr class="${ARABS.has(x.IdCountry) ? 'arabrow' : ''}"><td>${esc(x.Rank)}</td><td><span class="tm"><img src="${FIFA}/picture/flags-sq-2/${esc(x.IdCountry)}" alt="" loading="lazy"><bdi>${esc(n)}</bdi></span></td><td class="${move > 0 ? 'up' : move < 0 ? 'down' : ''}">${move > 0 ? `▲ ${move}` : move < 0 ? `▼ ${-move}` : '='}</td><td>${Number(x.TotalPoints).toFixed(2)}</td></tr>`;
   }).join('')}</tbody></table></div></section>`;
 }

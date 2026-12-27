@@ -192,7 +192,9 @@ async function crawlMatches(players, old, meta) {
       const H = side('home'), W = side('away'); if (!H || !W) continue;
       const national = [H, W].some(x => x.team.displayName === 'Morocco');
       const pl = [H, W].flatMap(x => (byTeam[String(x.team.id)] || []).map(p => ({ id: p.id, name: p.name, team: String(x.team.id), injured: p.injured, nat: p.nat || 'ma' })));
-      if (!pl.length && !national) continue;
+      const slug0 = ids[e.uid?.match(/l:(\d+)/)?.[1]];
+      // مباريات بلا لاعب عربي تُحفظ إن كانت مسابقتها معروفة، وتظهر فقط إذا وُجدت قناة ناقلة
+      if (!pl.length && !national && !(slug0 && tvPage(slug0))) continue;
       const slug = ids[e.uid?.match(/l:(\d+)/)?.[1]] || 'all';
       const t = x => ({ id: String(x.team.id), name: x.team.displayName, logo: x.team.logo || x.team.logos?.[0]?.href || '', score: x.score ?? '' });
       events.push({ id: String(e.id), day, slug, league: nameOf[slug] || 'مسابقة أخرى', date: e.date, home: t(H), away: t(W), state: e.status.type.state, status: e.status.type.name, clock: e.status.displayClock || '',
@@ -268,9 +270,9 @@ async function published(players, old) {
     const list = await issues(`state=closed&labels=${encodeURIComponent(LABELS.live)}&sort=created&direction=desc`, 4);
     await findPhotos(list.map(i => i.meta.player || i.meta.person));
     return list.map(({ number, title, text, meta, closed_at }) => {
-      const f = meta.photo || photos[meta.player] || photos[meta.person];
+      const link = /^https:\/\/\S+$/.test(meta.photo || '') ? meta.photo : null, f = link ? null : meta.photo || photos[meta.player] || photos[meta.person];
       return { id: number, title, text, nat: meta.nat || null, date: meta.publishedAt || closed_at, section: meta.section in SECTIONS ? meta.section : 'world', league: meta.league || null, video: /^[\w-]{11}$/.test(meta.video || '') ? meta.video : null, cat: meta.category || 'general', hot: !!meta.urgent, reviewed: !!meta.publishedAt,
-        player: meta.player || null, playerAr: meta.player ? ar(meta.player) : null, sources: (meta.sources || []).map(x => ({ name: x.name, url: x.url })), pic: f ? { f } : null };
+        player: meta.player || null, playerAr: meta.player ? ar(meta.player) : null, sources: (meta.sources || []).map(x => ({ name: x.name, url: x.url })), pic: f ? { f } : null, img: link, age: meta.age || null, club: meta.club || null };
     }).sort((a, b) => b.date.localeCompare(a.date));
   } catch (e) { problems.push(`articles: ${e.message}`); return old; }
 }
@@ -298,13 +300,23 @@ for (const [n] of STARS.filter(([n]) => !photos[n])) {
     if (j.query.pages[0].pageimage) photos[n] = j.query.pages[0].pageimage;
   } catch (e) { problems.push(`star ${n}: ${e.message}`); }
 }
+// من بقي بلا صورة: صورة مقالته الحرة في ويكيبيديا، إن كان وصف المقالة يقول إنه لاعب كرة
+const bare = [...store.players, ...arabStore.players].map(p => p.name).filter(n => !photos[n]);
+for (let i = 0; i < Math.min(bare.length, 400); i += 40) {
+  try {
+    const batch = bare.slice(i, i + 40);
+    const { query } = await get(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', redirects: '1', titles: batch.join('|'), prop: 'pageimages|description', piprop: 'name', pilicense: 'free', pilimit: '50' })}`);
+    const back = Object.fromEntries([...query.normalized || [], ...query.redirects || []].map(r => [r.to, r.from]));
+    for (const pg of query.pages) if (pg.pageimage && /football|soccer/i.test(pg.description || '')) photos[back[pg.title] || pg.title] = pg.pageimage;
+  } catch (e) { problems.push(`wiki photos: ${e.message}`); break; }
+}
 for (const p of arabStore.players) p.photo = photos[p.name] || '';
 for (const p of store.players) p.photo = photos[p.name] || '';
-await arabicNames([...arabStore.players.map(p => p.name), ...store.players.flatMap(p => [p.name, p.team]), ...matches.flatMap(m => [m.home.name, m.away.name])]);
+await arabicNames([...arabStore.players.map(p => p.name), ...store.players.flatMap(p => [p.name, p.team]), ...matches.filter(m => m.players.length || m.tv).flatMap(m => [m.home.name, m.away.name])]);
 for (const p of [...store.players, ...arabStore.players]) { p.ar = ar(p.name); p.teamAr = ar(p.team); }
 for (const m of matches) { m.home.ar = ar(m.home.name); m.away.ar = ar(m.away.name); m.players.forEach(p => { p.ar = ar(p.name); }); m.goals.forEach(g => { g.ar = ar(g.name); }); }
 const before = (await load('articles.json', { list: [] })).list;
-const auto = await autoNews({ get, api: API, now, matches, arab: await load('arab.json', {}), old: before, problems });
+const auto = await autoNews({ get, api: API, now, matches: matches.filter(m => m.players.length || m.national), arab: await load('arab.json', {}), old: before, problems });
 await findPhotos(auto.flatMap(a => [a.player, a.star, ...a.cands || []]));
 for (const a of auto) { const f = [a.player, a.star, ...a.cands || []].map(n => photos[n]).find(Boolean); a.pic = f ? { f } : null; }
 // قاعدة بيانات صاحب الموقع في Google Sheets؛ عند تعذر قراءتها يبقى آخر ما قُرئ
@@ -335,7 +347,7 @@ if (stale('marketAt', 168)) {
     }
   } catch (e) { problems.push(`market: ${e.message}`); }
 }
-await save('matches.json', { updated: now.toISOString(), events: matches });
+await save('matches.json', { updated: now.toISOString(), events: matches.filter(m => m.players.length || m.national || m.tv) });
 await save('articles.json', { updated: now.toISOString(), list });
 await save('names.json', names);
 await save('logos.json', logos);
