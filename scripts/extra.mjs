@@ -1,9 +1,13 @@
 // بيانات إضافية: ترتيب وهدافو الدوريات العربية غير المتوفرة في ESPN (من ويكيبيديا)، وبورصة اللاعبين المغاربة
 import { gunzipSync } from 'node:zlib';
 
+// [عناوين المقال، الدولة في TheSportsDB]
 const WIKI = {
-  ma: ['Botola Pro', 'Botola'], eg: ['Egyptian Premier League'], qa: ['Qatar Stars League'], ae: ['UAE Pro League'],
-  tn: ['Tunisian Ligue Professionnelle 1'], dz: ['Algerian Ligue Professionnelle 1'],
+  ma: [['Botola Pro', 'Botola'], 'Morocco'], eg: [['Egyptian Premier League'], 'Egypt'], sa: [[], 'Saudi Arabia'], qa: [['Qatar Stars League'], 'Qatar'], ae: [['UAE Pro League'], 'United Arab Emirates'],
+  tn: [['Tunisian Ligue Professionnelle 1'], 'Tunisia'], dz: [['Algerian Ligue Professionnelle 1'], 'Algeria'], iq: [['Iraq Stars League', 'Iraqi Stars League', 'Iraqi Premier League'], 'Iraq'],
+  jo: [['Jordanian Pro League'], 'Jordan'], ly: [['Libyan Premier League'], 'Libya'], sd: [['Sudan Premier League'], 'Sudan'], ye: [['Yemeni League'], 'Yemen'], sy: [['Syrian Premier League'], 'Syria'],
+  lb: [['Lebanese Premier League'], 'Lebanon'], ps: [['West Bank Premier League'], 'Palestine'], kw: [['Kuwaiti Premier League', 'Kuwait Premier League'], 'Kuwait'], bh: [['Bahraini Premier League'], 'Bahrain'],
+  om: [['Oman Professional League'], 'Oman'], mr: [['Ligue 1 (Mauritania)', 'Super D1'], 'Mauritania'], so: [['Somali First Division', 'Somali Premier League'], 'Somalia'], dj: [['Djibouti Premier League'], 'Djibouti'], km: [['Comoros Premier League'], 'Comoros'],
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // نص ويكي ← نص عادي
@@ -36,28 +40,55 @@ export function parseScorers(text) {
   return out.sort((a, b) => b.goals - a.goals).slice(0, 15);
 }
 
+async function wiki(params) {
+  const u = `https://en.wikipedia.org/w/api.php?${new URLSearchParams({ format: 'json', formatversion: '2', ...params })}`;
+  for (let i = 0; ; i++) {
+    const r = await fetch(u, { headers: { 'user-agent': 'MoroccanProsSite/1.0 (static football site)' }, signal: AbortSignal.timeout(20000) });
+    if (r.status === 429 && i < 2) { await sleep((+r.headers.get('retry-after') || 20) * 1000); continue; }
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
+}
+// الأسماء العربية من روابط اللغات في ويكيبيديا
+async function arabicTitles(text, names) {
+  const links = {};
+  for (const m of text.matchAll(/\[\[([^\]|#]+)(?:\|([^\]]*))?\]\]/g)) links[(m[2] || m[1]).trim()] ||= m[1].trim();
+  const wanted = [...new Set(names.map(n => links[n]).filter(Boolean))], found = {};
+  for (let i = 0; i < wanted.length; i += 50) {
+    const j = await wiki({ action: 'query', titles: wanted.slice(i, i + 50).join('|'), prop: 'langlinks', lllang: 'ar', lllimit: '500', redirects: '1' });
+    const back = {}; for (const x of [...j.query?.normalized || [], ...j.query?.redirects || []]) back[x.to] = back[x.from] || x.from;
+    for (const p of j.query?.pages || []) if (p.langlinks?.[0]) found[back[p.title] || p.title] = p.langlinks[0].title.replace(/\s*\(.*\)$/, '');
+    await sleep(1000);
+  }
+  return Object.fromEntries(names.map(n => [n, found[links[n]]]).filter(x => x[1]));
+}
+async function badge(country) {
+  const r = await fetch(`https://www.thesportsdb.com/api/v1/json/123/search_all_leagues.php?${new URLSearchParams({ c: country, s: 'Soccer' })}`, { signal: AbortSignal.timeout(20000) });
+  const l = (await r.json()).countries || [];
+  return (l.find(x => x.intDivision === '1' && x.strGender !== 'Female' && x.strBadge) || l.find(x => x.strBadge && !/cup|women|2|futsal/i.test(x.strLeague)))?.strBadge || '';
+}
+
 export async function arabLeagues({ now, old, problems }) {
-  const y = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1, season = `${y}–${String(y + 1).slice(2)}`;
+  const y = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1, season = n => `${n}–${String(n + 1).slice(2)}`;
   const out = { ...old };
-  for (const [key, names] of Object.entries(WIKI)) {
-    for (const name of names) {
-      const title = `${season} ${name}`;
+  for (const [key, [names, country]] of Object.entries(WIKI)) {
+    if (!out[key]?.badge) try { const b = await badge(country); if (b) out[key] = { ...out[key], badge: b }; await sleep(2100); } catch (e) { problems.push(`badge ${country}: ${e.message}`); }
+    let done = false;
+    for (const yr of [y, y - 1]) for (const name of names) {
+      if (done) break;
+      const title = `${season(yr)} ${name}`;
       try {
-        const u = `https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'parse', page: title, prop: 'wikitext', format: 'json', formatversion: '2', redirects: '1' })}`;
-        let r;
-        for (let i = 0; i < 3; i++) {
-          r = await fetch(u, { headers: { 'user-agent': 'MoroccanProsSite/1.0 (static football site)' }, signal: AbortSignal.timeout(20000) });
-          if (r.status !== 429) break;
-          await sleep((+r.headers.get('retry-after') || 20) * 1000);
-        }
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const text = (await r.json()).parse?.wikitext; if (!text) continue;
+        const text = (await wiki({ action: 'parse', page: title, prop: 'wikitext', redirects: '1' })).parse?.wikitext; await sleep(1500);
+        if (!text) continue;
         const table = parseTable(text), scorers = parseScorers(text);
-        if (table.length) { out[key] = { season, title, table, scorers, at: now.toISOString() }; break; }
-        problems.push(`wikipedia ${title}: لا يوجد جدول ترتيب`);
+        if (!table.length) continue;
+        const ar = await arabicTitles(text, [...table.map(t => t.name), ...scorers.flatMap(s => [s.name, s.team])]).catch(() => ({}));
+        for (const t of table) if (ar[t.name]) t.ar = ar[t.name];
+        for (const s of scorers) { if (ar[s.name]) s.name = ar[s.name]; s.team = ar[s.team] || s.team; }
+        out[key] = { badge: out[key]?.badge || '', season: season(yr), title, table, scorers, at: now.toISOString() }; done = true;
       } catch (e) { problems.push(`wikipedia ${title}: ${e.message}`); }
     }
-    await sleep(2500);
+    if (!done && names.length) problems.push(`wikipedia: لا ترتيب لدوري ${country}`);
   }
   return out;
 }
@@ -80,12 +111,14 @@ export function csv(text) {
 }
 const download = async f => { const r = await fetch(`${DATA}/${f}.csv.gz`, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return csv(gunzipSync(Buffer.from(await r.arrayBuffer())).toString()); };
 
+const NATS = { Morocco: 'ma', Algeria: 'dz', Tunisia: 'tn', Egypt: 'eg', 'Saudi Arabia': 'sa', Jordan: 'jo', Iraq: 'iq', Qatar: 'qa', 'United Arab Emirates': 'ae', Libya: 'ly', Sudan: 'sd', Syria: 'sy', Lebanon: 'lb', Palestine: 'ps', Yemen: 'ye', Oman: 'om', Kuwait: 'kw', Bahrain: 'bh', Mauritania: 'mr', Somalia: 'so', Djibouti: 'dj', Comoros: 'km' };
 export async function market() {
-  const players = (await download('players')).filter(p => p.country_of_citizenship === 'Morocco' && +p.last_season >= 2025 && +p.market_value_in_eur > 0);
+  const all = (await download('players')).filter(p => NATS[p.country_of_citizenship] && +p.last_season >= 2025 && +p.market_value_in_eur > 0).sort((a, b) => b.market_value_in_eur - a.market_value_in_eur);
+  const count = {}, players = all.filter(p => (count[p.country_of_citizenship] = (count[p.country_of_citizenship] || 0) + 1) <= (p.country_of_citizenship === 'Morocco' ? 200 : 50));
   const ids = new Set(players.map(p => p.player_id)), history = {};
   for (const v of await download('player_valuations')) if (ids.has(v.player_id)) (history[v.player_id] ||= []).push([v.date.slice(0, 10), +v.market_value_in_eur]);
   return players.map(p => {
     const h = (history[p.player_id] || []).sort((a, b) => a[0].localeCompare(b[0])), last = h[h.length - 1], prev = [...h].reverse().find(x => last && x[1] !== last[1]);
-    return { id: p.player_id, name: p.name, team: p.current_club_name, value: last?.[1] || +p.market_value_in_eur, prev: prev?.[1] || null, date: last?.[0] || '' };
+    return { id: p.player_id, cc: NATS[p.country_of_citizenship], name: p.name, team: p.current_club_name, value: last?.[1] || +p.market_value_in_eur, prev: prev?.[1] || null, date: last?.[0] || '' };
   }).sort((a, b) => b.value - a.value);
 }

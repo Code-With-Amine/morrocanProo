@@ -13,10 +13,13 @@ export const LGS = {
   ned: ['الدوري الهولندي', 'ned.1', ['ned.cup', 'كأس هولندا']], bel: ['الدوري البلجيكي', 'bel.1'], tur: ['الدوري التركي', 'tur.1'], sco: ['الدوري الاسكتلندي', 'sco.1', ['sco.tennents', 'كأس اسكتلندا']],
   aut: ['الدوري النمساوي', 'aut.1'], gre: ['الدوري اليوناني', 'gre.1'], sui: ['الدوري السويسري', 'sui.1'], den: ['الدوري الدنماركي', 'den.1'],
   ma: ['البطولة المغربية', ''], eg: ['الدوري المصري', ''], sa: ['دوري روشن السعودي', 'ksa.1', ['ksa.kings.cup', 'كأس خادم الحرمين الشريفين']], qa: ['دوري نجوم قطر', ''], ae: ['دوري أدنوك الإماراتي', ''], tn: ['الدوري التونسي', ''], dz: ['الدوري الجزائري', ''],
-  rsa: ['دوري جنوب أفريقيا', 'rsa.1'], nga: ['الدوري النيجيري', 'nga.1'] };
+  iq: ['دوري نجوم العراق', ''], jo: ['الدوري الأردني', ''], ly: ['الدوري الليبي', ''], sd: ['الدوري السوداني', ''], ye: ['الدوري اليمني', ''], sy: ['الدوري السوري', ''], lb: ['الدوري اللبناني', ''], ps: ['الدوري الفلسطيني', ''],
+  kw: ['الدوري الكويتي', ''], bh: ['الدوري البحريني', ''], om: ['الدوري العماني', ''], mr: ['الدوري الموريتاني', ''], so: ['الدوري الصومالي', ''], dj: ['الدوري الجيبوتي', ''], km: ['دوري جزر القمر', ''],
+  rsa: ['دوري جنوب أفريقيا', 'rsa.1'] };
 export const LEAGUE_GROUPS = [['🇪🇺', 'دوريات أوروبا', ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den']],
-  ['🌍', 'دوريات أفريقيا', ['ma', 'eg', 'tn', 'dz', 'rsa', 'nga']], ['🕌', 'الدوريات العربية', ['ma', 'eg', 'sa', 'qa', 'ae', 'tn', 'dz']]];
+  ['🌍', 'دوريات أفريقيا', ['ma', 'eg', 'tn', 'dz', 'ly', 'sd', 'mr', 'rsa']], ['🕌', 'الدوريات العربية', ['ma', 'eg', 'sa', 'qa', 'ae', 'tn', 'dz', 'iq', 'jo', 'ly', 'sd', 'ye', 'sy', 'lb', 'ps', 'kw', 'bh', 'om', 'mr', 'so', 'dj', 'km']]];
 
+import { teamAr } from './cups.js';
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const img = u => /^https:\/\//.test(u || '') ? `<img src="${esc(u)}" alt="" loading="lazy">` : '';
@@ -30,7 +33,7 @@ export async function espnScorers(slug) {
   const l = j.stats?.find(s => s.name === 'goalsLeaders')?.leaders || [];
   return l.slice(0, 20).map(x => ({ name: x.athlete.displayName, team: x.athlete.team?.displayName || '', logo: x.athlete.team?.logos?.[0]?.href || '', goals: x.value }));
 }
-export const scorersHtml = l => l.length ? table(['#', 'اللاعب', 'الفريق', 'الأهداف'], l.map((s, i) => `<tr><td>${i + 1}</td><td><bdi>${esc(s.name)}</bdi></td><td>${name(s.logo, s.team)}</td><td>${esc(s.goals)}</td></tr>`)) : empty('لم تتوفر لائحة الهدافين بعد.');
+export const scorersHtml = l => l.length ? table(['#', 'اللاعب', 'الفريق', 'الأهداف'], l.map((s, i) => `<tr><td>${i + 1}</td><td><bdi>${esc(s.name)}</bdi></td><td>${name(s.logo, teamAr(s.team))}</td><td>${esc(s.goals)}</td></tr>`)) : empty('لم تتوفر لائحة الهدافين بعد.');
 export const wikiTable = d => table(['#', 'الفريق', 'لعب', 'فاز', 'تعادل', 'خسر', 'له', 'عليه', 'الفارق', 'النقاط'],
-  d.table.map((t, i) => `<tr><td>${i + 1}</td><td>${name('', t.name)}</td>${[t.p, t.w, t.d, t.l, t.gf, t.ga, t.gd, t.pts].map(v => `<td>${esc(v)}</td>`).join('')}</tr>`));
+  d.table.map((t, i) => `<tr><td>${i + 1}</td><td>${name('', t.ar || t.name)}</td>${[t.p, t.w, t.d, t.l, t.gf, t.ga, t.gd, t.pts].map(v => `<td>${esc(v)}</td>`).join('')}</tr>`));
 export const teamsHtml = teams => teams.length ? `<ul class="clubs">${teams.map(t => `<li>${img(t.logo)}<bdi>${esc(t.name)}</bdi></li>`).join('')}</ul>` : empty('لم تتوفر لائحة الفرق بعد.');

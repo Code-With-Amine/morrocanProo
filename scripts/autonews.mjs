@@ -40,7 +40,7 @@ function moroccan(matches) {
       const squads = [m.home, m.away].map(t => { const p = m.players.filter(p => p.team === t.id).map(p => p.ar || p.name); return p.length ? `ضمن قائمة ${t.name}: ${join(p)}` : ''; }).filter(Boolean);
       return `${m.league}: ${sentence(m.home, m.away)} (${squads.join('؛ ')}).`;
     });
-    if (lines.length) out.push({ id: `a-day-${day}`, section: 'ma', cat: 'match', date: l[l.length - 1].date, logo: '',
+    if (lines.length) out.push({ id: `a-day-${day}`, section: 'ma', cat: 'match', date: l[l.length - 1].date, logo: '', cands: l.flatMap(m => [...m.goals.map(g => g.name), ...m.players.map(p => p.name)]),
       title: `حصيلة ${dayText(day)}: نتائج فرق المحترفين المغاربة (${lines.length} ${lines.length > 10 ? 'مباراة' : 'مباريات'})`, text: lines.join('\n\n') });
   }
   return out;
@@ -67,7 +67,7 @@ async function leagues({ get, api, now }) {
       const paras = games.map(g => `${sentence(g.h, g.a)}${g.goals.length ? `. الأهداف: ${g.goals.map(x => `${x.name}${x.own ? ' (بالخطأ في مرماه)' : ''} ${x.min}`).join('، ')}` : ''}.`);
       if (table.length > 1) paras.push(`ترتيب الصدارة حالياً: ${table[0].name} في المركز الأول بـ${points(table[0].pts)}، يليه ${table[1].name} بـ${points(table[1].pts)}.`);
       out.push({ id: `a-${key}-${day}`, section: 'league', league: key, cat: 'match', date: games.map(g => g.date).sort().pop(), logo: (+big.h.score >= +big.a.score ? big.h : big.a).logo,
-        star: info?.n > 1 ? star : null, title: info?.n > 1 ? `${star} يتألق ب${goalsWord(info.n)}، و${title(big.h, big.a)}` : `${label}: ${title(big.h, big.a)}`, text: paras.join('\n\n') });
+        star: info?.n > 1 ? star : null, cands: Object.keys(scorers), title: info?.n > 1 ? `${star} يتألق ب${goalsWord(info.n)}، و${title(big.h, big.a)}` : `${label}: ${title(big.h, big.a)}`, text: paras.join('\n\n') });
     }
   }
   return out;

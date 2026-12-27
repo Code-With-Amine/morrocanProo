@@ -15,8 +15,9 @@ const ISO = { Morocco: 'MA', Mali: 'ML', Zambia: 'ZM', Comoros: 'KM', 'South Afr
   Italy: 'IT', Albania: 'AL', Denmark: 'DK', Slovenia: 'SI', Serbia: 'RS', Poland: 'PL', Ukraine: 'UA', Slovakia: 'SK', Romania: 'RO', Georgia: 'GE', Hungary: 'HU' };
 const HOME = { England: 'إنجلترا', Scotland: 'اسكتلندا' };
 const CLUBS = { 'Al Ahly': 'الأهلي', Zamalek: 'الزمالك', 'Pyramids FC': 'بيراميدز', 'Esperance Sportive de Tunis': 'الترجي التونسي', 'Club Africain': 'النادي الأفريقي', 'MC Alger': 'مولودية الجزائر', 'USM Alger': 'اتحاد الجزائر', 'CR Belouizdad': 'شباب بلوزداد', 'Club Sportif Sfaxien': 'النادي الصفاقسي', 'RSB Berkane': 'نهضة بركان', 'Maghreb As De Fès': 'المغرب الفاسي', 'Raja Casablanca': 'الرجاء الرياضي', 'AS FAR': 'الجيش الملكي', 'Al Hilal Omdurman': 'الهلال السوداني', 'Al Ahli Tripoli': 'الأهلي طرابلس',
-  'Shabab Al Ahli': 'شباب الأهلي', 'Al Nassr': 'النصر', 'Al Hilal': 'الهلال', 'Al Ittihad': 'الاتحاد', 'Al Ain': 'العين', 'Al-Gharafa': 'الغرافة', 'Al Sadd': 'السد', 'Al Ahli': 'الأهلي السعودي', 'Al Wasl': 'الوصل', 'Al-Quwa Al-Jawiya': 'القوة الجوية', 'Al-Shamal': 'الشمال', 'Al Qadsiah': 'القادسية' };
+  'Shabab Al Ahli': 'شباب الأهلي', 'Al Nassr': 'النصر', 'Al Hilal': 'الهلال', 'Al Ittihad': 'الاتحاد', 'Al Ain': 'العين', 'Al-Gharafa': 'الغرافة', 'Al Sadd': 'السد', 'Al Ahli': 'الأهلي السعودي', 'Al Wasl': 'الوصل', 'Al-Quwa Al-Jawiya': 'القوة الجوية', 'Al-Shamal': 'الشمال', 'Al Qadsiah': 'القادسية', 'Al Ettifaq': 'الاتفاق', 'Al Fateh': 'الفتح', 'Al Feiha': 'الفيحاء', 'Al Fayha': 'الفيحاء', 'Al Khaleej': 'الخليج', 'Al Kholood': 'الخلود', 'Al Okhdood': 'الأخدود', 'Al Riyadh': 'الرياض', 'Al Shabab': 'الشباب', 'Al Taawoun': 'التعاون', 'Damac': 'ضمك', 'NEOM SC': 'نيوم', 'Neom': 'نيوم', 'Al Hazem': 'الحزم', 'Al Najma': 'النجمة', 'Al Wehda': 'الوحدة', 'Al Raed': 'الرائد', 'Al Orobah': 'العروبة', 'Abha': 'أبها', 'Al Diriyah': 'الدرعية', 'Al Faisaly': 'الفيصلي' };
 const region = new Intl.DisplayNames('ar', { type: 'region' });
+export const teamAr = n => CLUBS[n] || n;
 const name = (t, nations) => nations ? HOME[t.displayName] || (ISO[t.displayName] ? region.of(ISO[t.displayName]) : t.displayName) : CLUBS[t.displayName] || t.displayName;
 const logo = t => { const u = t.logo || t.logos?.[0]?.href; return u ? `<img src="${url(u)}" alt="" loading="lazy">` : ''; };
 
@@ -96,7 +97,7 @@ export async function loadFifa() {
   return ranking.list;
 }
 export function fifaHtml(list, filter) {
-  const keep = x => filter === 'arab' ? ARABS.has(x.IdCountry) : filter === 'caf' ? x.ConfederationName === 'CAF' : true;
+  const keep = x => filter === 'arab' ? ARABS.has(x.IdCountry) : filter === 'all' || x.ConfederationName === filter.toUpperCase();
   const rows = list.filter(keep).sort((a, b) => a.Rank - b.Rank);
   if (!rows.length) return '<p class="empty">لا توجد بيانات.</p>';
   return `<section class="group wide"><div class="scroll"><table class="std rank"><thead><tr><th>#</th><th>المنتخب</th><th>التغير</th><th>النقاط</th></tr></thead><tbody>${rows.map(x => {

@@ -1,5 +1,5 @@
 :root{--night:#2A0F5C;--violet:#5B21D6;--orchid:#B794FF;--mist:#EFE9FC;--paper:#FAF8FF;--ink:#1F1238;--soft:#665A80;--line:#DDD2F5;--red:#CC1230;
- --disp:"Changa",sans-serif;--body:"IBM Plex Sans Arabic",sans-serif}
+ --disp:"Alexandria",sans-serif;--body:"Readex Pro",sans-serif}
 *{box-sizing:border-box}
 html{scroll-padding-top:80px}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.7 var(--body);padding-bottom:24px}
@@ -199,3 +199,11 @@ table.std.rank :is(th,td):nth-child(n){display:table-cell}table.std tr.home td{b
 .market li{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;background:#fff;border:2px solid var(--line);border-radius:16px;padding:18px 8px 12px}
 .market .face{width:96px;height:96px;font-size:2rem}.market .rank{position:absolute;top:8px;inset-inline-start:10px;font-weight:700;color:var(--soft)}.market small{color:var(--soft)}.market strong{font:700 1.15rem var(--disp);color:var(--violet)}
 .market i{font-style:normal;color:var(--soft)}.market i.up{color:#0B7A43;font-weight:700}.market i.down{color:var(--red);font-weight:700}
+/* صورة الخبر أقصر */
+.item{min-height:0}.item .pic{height:150px!important;min-height:0!important;align-self:start}@media(max-width:560px){.item .pic{height:136px!important}}
+.logos.mini{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.logos.mini a{padding:10px 6px;gap:6px;border-radius:12px;font-size:.8rem;line-height:1.4}.logos.mini img,.logos.mini .letter{width:36px;height:36px;font-size:1rem}
+.tabs .flag{width:24px;height:16px;object-fit:cover;vertical-align:middle;margin-inline-end:4px}
+.rows{list-style:none;padding:0;background:#fff;border:2px solid var(--line);border-radius:16px;overflow:hidden}
+.rows li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}.rows .n{width:26px;flex:none;font-weight:700;color:var(--soft);text-align:center}
+.rows .face{width:40px;height:40px;flex:none}.rows .flag{width:30px;height:20px;object-fit:cover;flex:none}.rows .who{flex:1;min-width:0;display:grid;line-height:1.45}.rows small{color:var(--soft)}
+.rows .end{display:grid;justify-items:end;line-height:1.45;white-space:nowrap}.rows strong{color:var(--violet)}.rows i{font-style:normal;font-size:.85rem;color:var(--soft)}.rows i.up{color:#0B7A43;font-weight:700}.rows i.down{color:var(--red);font-weight:700}
