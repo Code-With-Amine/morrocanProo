@@ -108,5 +108,5 @@ const P = { eng: 'uk-england-ex-premiership', esp: 'europe-spain-all-football', 
   sui: 'europe-switzerland-super-league', fifa: 'international-all-football', sco: 'uk-scotland-premiership', aut: 'europe-austria-all-football', rou: 'europe-romania-liga-1', rus: 'europe-russia-premier-league', usa: 'americas-mls', mex: 'americas-mexico-liga-mx', bra: 'americas-brazil-serie-a',
   arg: 'americas-argentina-superliga', afc: 'club-afc-all-football', caf: 'club-caf-all-football' };
 const Q = { 'eng.1': 'uk-england-premier-league', 'eng.fa': 'uk-cup-competitions-all', 'eng.league_cup': 'uk-cup-competitions-all', 'uefa.champions': 'club-uefa-champions-league', 'uefa.europa': 'club-uefa-europa-league',
-  'uefa.europa.conf': 'club-uefa-europa-conference-league', 'club.friendly': 'club-friendly-matches', 'fifa.friendly': 'international-friendly-matches', 'caf.nations': 'international-all-football', 'caf.nations_qual': 'international-all-football', 'ksa.1': 'club-asia-africa-all-football' };
+  'uefa.europa.conf': 'club-uefa-europa-conference-league', 'fifa.friendly': 'international-friendly-matches', 'caf.nations': 'international-all-football', 'caf.nations_qual': 'international-all-football', 'ksa.1': 'club-asia-africa-all-football' };
 export const tvPage = slug => Q[slug] || P[slug.split('.')[0]];

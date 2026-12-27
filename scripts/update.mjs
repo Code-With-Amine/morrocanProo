@@ -193,7 +193,7 @@ const like = (a, b) => { const A = norm(a).split(' ').filter(w => w.length > 2),
 async function crawlTv(matches, meta) {
   if (!FORCE && meta.tvAt && +now - +new Date(meta.tvAt) < 3 * 36e5 - 6e5) return;
   const soon = matches.filter(m => m.state !== 'post' && +new Date(m.date) < +now + 8 * DAY);
-  const pages = ['2day', ...new Set(soon.map(m => tvPage(m.slug)).filter(Boolean))];
+  const pages = [...new Set(soon.map(m => tvPage(m.slug)).filter(Boolean))];
   const fx = []; let ok = 0;
   for (const p of pages) { // صفحة واحدة في كل مرة حتى لا نثقل على الموقع
     try {
