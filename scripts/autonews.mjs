@@ -1,6 +1,7 @@
 // كاتب الأخبار الآلي: يصوغ أخباراً من نتائج المباريات وحدها (دون مفتاح ولا خدمة خارجية، ودون نقل من الصحف)
 import { LEAGUE_NEWS } from '../site/sections.js';
 import { LGS } from '../site/hub.js';
+import { NAT } from '../site/nats.js';
 
 const DATE = new Intl.DateTimeFormat('ar-MA-u-nu-latn', { timeZone: 'UTC', day: 'numeric', month: 'long' });
 const dayText = d => DATE.format(new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T12:00Z`));
@@ -30,28 +31,37 @@ function moroccan(matches) {
     for (const g of m.goals) (by[g.name] ||= []).push(g);
     for (const [name, l] of Object.entries(by)) {
       const team = m.home.id === l[0].team ? m.home : m.away, other = team === m.home ? m.away : m.home, who = l[0].ar || name;
-      const diff = team.score - other.score;
-      out.push({ id: `a-g-${m.id}-${l[0].id}`, section: 'ma', cat: 'match', player: name, playerAr: who, date: m.date, logo: team.logo,
+      const diff = team.score - other.score, nat = m.players.find(p => p.id === l[0].id)?.nat || 'ma';
+      out.push({ id: `a-g-${m.id}-${l[0].id}`, section: nat === 'ma' ? 'ma' : 'pros', nat, cat: 'match', player: name, playerAr: who, date: m.date, logo: team.logo,
         title: `${who} ${goalsWord(l.length) ? `يوقع على ${goalsWord(l.length)}` : 'يسجل'} ${diff > 0 ? `في فوز ${team.name}` : diff < 0 ? `رغم خسارة ${team.name}` : `في تعادل ${team.name}`} أمام ${other.name}`,
-        text: `سجل الدولي والمحترف المغربي ${who} ${l.length === 1 ? 'هدفاً' : l.length === 2 ? 'هدفين' : `${l.length} أهداف`} في ${l.length === 1 ? 'الدقيقة' : l.length === 2 ? 'الدقيقتين' : 'الدقائق'} ${join(l.map(g => g.min.replace("'", '')))} مع ${team.name} أمام ${other.name}، يوم ${dayText(m.day)} ضمن ${m.league}.\n\n${sentence(m.home, m.away)}.` });
+        text: `سجل المحترف ${NAT[nat].one} ${who} ${l.length === 1 ? 'هدفاً' : l.length === 2 ? 'هدفين' : `${l.length} أهداف`} في ${l.length === 1 ? 'الدقيقة' : l.length === 2 ? 'الدقيقتين' : 'الدقائق'} ${join(l.map(g => g.min.replace("'", '')))} مع ${team.name} أمام ${other.name}، يوم ${dayText(m.day)} ضمن ${m.league}.\n\n${sentence(m.home, m.away)}.` });
     }
   }
-  for (const [day, l] of Object.entries(days)) {
+  for (const [day, all] of Object.entries(days)) {
+    const l = all.map(m => ({ ...m, players: m.players.filter(p => !p.nat || p.nat === 'ma'), goals: m.goals }));
     const lines = l.filter(m => !m.national && m.players.length).map(m => {
       const squads = [m.home, m.away].map(t => { const p = m.players.filter(p => p.team === t.id).map(p => p.ar || p.name); return p.length ? `ضمن قائمة ${t.name}: ${join(p)}` : ''; }).filter(Boolean);
       return `${m.league}: ${sentence(m.home, m.away)} (${squads.join('؛ ')}).`;
     });
-    if (lines.length) out.push({ id: `a-day-${day}`, section: 'ma', cat: 'match', date: l[l.length - 1].date, logo: '', cands: l.flatMap(m => [...m.goals.map(g => g.name), ...m.players.map(p => p.name)]),
+    if (lines.length) out.push({ id: `a-day-${day}`, section: 'ma', cat: 'match', date: l[l.length - 1].date, logo: '', cands: l.flatMap(m => m.players.map(p => p.name)),
       title: `حصيلة ${dayText(day)}: نتائج فرق المحترفين المغاربة (${lines.length} ${lines.length > 10 ? 'مباراة' : 'مباريات'})`, text: lines.join('\n\n') });
   }
   return out;
 }
 
 async function leagues({ get, api, now }) {
-  const out = [], days = [0, 1, 2].map(i => ymd(new Date(+now - i * 864e5)));
+  const out = [], days = Array.from({ length: 12 }, (_, i) => ymd(new Date(+now - i * 864e5)));
   for (const [key, label, slug] of LEAGUE_NEWS.filter(l => l[2])) {
-    let table = null;
+    let table = null, rounds = 0;
+    const standings = () => get(`${api.replace('/site/v2/', '/v2/')}/${slug}/standings`).then(s => (s.children?.[0]?.standings.entries || []).map(e => ({ name: e.team.displayName, logo: e.team.logos?.[0]?.href || '', rank: +e.stats.find(x => x.name === 'rank')?.value, pts: +e.stats.find(x => x.name === 'points')?.value, p: +e.stats.find(x => x.name === 'gamesPlayed')?.value, gf: +e.stats.find(x => x.name === 'pointsFor')?.value })).sort((a, b) => a.rank - b.rank)).catch(() => []);
+    table = await standings();
+    if (table.length > 3 && table[0].p) {
+      const [a, b, c] = table, best = [...table].sort((x, y) => y.gf - x.gf)[0];
+      out.push({ id: `a-tbl-${key}`, section: 'league', league: key, cat: 'general', date: now.toISOString(), logo: a.logo, title: `${a.name} في صدارة ${label} برصيد ${points(a.pts)}`,
+        text: `يتصدر ${a.name} ترتيب ${label} برصيد ${points(a.pts)} من ${a.p} مباراة، متقدماً على ${b.name} صاحب المركز الثاني بـ${points(b.pts)}، ثم ${c.name} ثالثاً بـ${points(c.pts)}.\n\nويملك ${best.name} أقوى خط هجوم حتى الآن برصيد ${best.gf} هدفاً.` });
+    }
     for (const day of days) {
+      if (rounds >= 2) break;
       const j = await get(`${api}/${slug}/scoreboard?dates=${day}`);
       const games = (j.events || []).map(e => {
         const c = e.competitions[0], side = s => c.competitors.find(x => x.homeAway === s);
@@ -60,6 +70,7 @@ async function leagues({ get, api, now }) {
           goals: (c.details || []).filter(d => d.scoringPlay && d.athletesInvolved?.[0]).map(d => ({ name: d.athletesInvolved[0].displayName, team: String(d.team?.id), own: !!d.ownGoal, min: (d.clock?.displayValue || '').replace("'", '') })) };
       }).filter(g => g.done);
       if (!games.length) continue;
+      rounds++;
       if (table === null) table = await get(`${api.replace('/site/v2/', '/v2/')}/${slug}/standings`).then(s => (s.children?.[0]?.standings.entries || []).map(e => ({ name: e.team.displayName, rank: +e.stats.find(x => x.name === 'rank')?.value, pts: +e.stats.find(x => x.name === 'points')?.value })).sort((a, b) => a.rank - b.rank)).catch(() => []);
       const scorers = {};
       for (const g of games) for (const x of g.goals) if (!x.own) (scorers[x.name] ||= { n: 0, team: [g.h, g.a].find(t => t.id === x.team) }).n++;
@@ -91,7 +102,7 @@ export async function autoNews({ get, api, now, matches, arab, old, problems }) 
   const all = new Map(old.filter(a => a.auto && +now - new Date(a.date) < 21 * 864e5).map(a => [a.id, a]));
   for (const n of fresh) {
     const prev = all.get(n.id), table = n.id.startsWith('a-tbl-'); // لا يتجدد تاريخ خبر الصدارة إلا إذا تغير
-    all.set(n.id, { ...prev, ...n, date: table && prev?.title === n.title ? prev.date : n.date, auto: true, sources: table ? [{ name: 'ويكيبيديا' }] : src });
+    all.set(n.id, { ...prev, ...n, date: table && prev?.title === n.title ? prev.date : n.date, auto: true, sources: n.id.startsWith('a-tbl-') && !n.logo.includes('espncdn') ? [{ name: 'ويكيبيديا' }] : src });
   }
   return [...all.values()];
 }

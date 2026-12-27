@@ -16,14 +16,14 @@ async function tab(id, name, need) {
   return rows;
 }
 
-export function newsItems(rows, now) {
+export function newsItems(rows, now, kind = 'sheet') {
   const leagues = new Set(LEAGUE_NEWS.map(l => l[0]));
   return rows.filter(r => r.title && yes(r.published || '')).slice(-200).map(r => {
     const photo = r.photo || '', link = /^https:\/\/\S+$/.test(photo), section = r.section?.toLowerCase();
     const date = new Date(r.date || now);
-    return { id: `s-${createHash('sha1').update(`${r.title}|${r.date}`).digest('hex').slice(0, 10)}`, sheet: true, title: r.title.slice(0, 200), text: r.text || '',
-      section: section in SECTIONS ? section : 'ma', league: leagues.has(r.league) ? r.league : null, video: youtube(r.video || ''), cat: 'general', date: (Number.isNaN(+date) ? now : date).toISOString(),
-      img: link ? photo : null, pic: photo && !link ? { f: photo.replace(/^File:/, '') } : null, sources: r.source ? [{ name: r.source }] : [] };
+    return { id: `${kind[0]}-${createHash('sha1').update(`${r.title}|${r.date}`).digest('hex').slice(0, 10)}`, [kind]: true, title: r.title.slice(0, 200), text: r.text || '',
+      section: section in SECTIONS ? section : 'ma', league: leagues.has(r.league) ? r.league : null, video: youtube(r.video || ''), cat: r.cat || 'general', nat: r.nat || null, person: r.person || null, date: (Number.isNaN(+date) ? now : date).toISOString(),
+      img: link ? photo : null, pic: photo && !link ? { f: photo.replace(/^File:/, '') } : null, sources: r.source ? [{ name: r.source, ...r.url ? { url: r.url } : {} }] : [] };
   });
 }
 export const values = rows => Object.fromEntries(rows.map(r => [r.player, Number(String(r.value).replace(/[^\d.]/g, ''))]).filter(([p, v]) => p && v > 0));

@@ -9,6 +9,8 @@ const WIKI = {
   lb: [['Lebanese Premier League'], 'Lebanon'], ps: [['West Bank Premier League'], 'Palestine'], kw: [['Kuwaiti Premier League', 'Kuwait Premier League'], 'Kuwait'], bh: [['Bahraini Premier League'], 'Bahrain'],
   om: [['Oman Professional League'], 'Oman'], mr: [['Ligue 1 (Mauritania)', 'Super D1'], 'Mauritania'], so: [['Somali First Division', 'Somali Premier League'], 'Somalia'], dj: [['Djibouti Premier League'], 'Djibouti'], km: [['Comoros Premier League'], 'Comoros'],
 };
+// دوريات شعارها في TheSportsDB قديم
+const LOGO_PAGE = { eg: 'Egyptian Premier League' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // نص ويكي ← نص عادي
 export const plain = s => String(s || '').replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>|<!--[\s\S]*?-->/g, '')
@@ -73,6 +75,11 @@ export async function arabLeagues({ now, old, problems }) {
   const out = { ...old };
   for (const [key, [names, country]] of Object.entries(WIKI)) {
     if (!out[key]?.badge) try { const b = await badge(country); if (b) out[key] = { ...out[key], badge: b }; await sleep(2100); } catch (e) { problems.push(`badge ${country}: ${e.message}`); }
+    if (LOGO_PAGE[key]) try {
+      const p = (await wiki({ action: 'query', titles: LOGO_PAGE[key], prop: 'pageimages', piprop: 'original', pilicense: 'any', redirects: '1' })).query.pages[0];
+      if (/logo|league/i.test(p.original?.source || '')) out[key] = { ...out[key], badge: p.original.source };
+      await sleep(1500);
+    } catch (e) { problems.push(`logo ${country}: ${e.message}`); }
     let done = false;
     for (const yr of [y, y - 1]) for (const name of names) {
       if (done) break;

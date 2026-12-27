@@ -4,9 +4,10 @@ import { COUNTRIES, LEAGUES, CUPS, tvPage } from '../config/leagues.mjs';
 import { LABELS, issues, hasRepo } from './issues.mjs';
 import { SECTIONS } from '../site/sections.js';
 import { autoNews } from './autonews.mjs';
-import { readSheet } from './sheet.mjs';
+import { readSheet, newsItems } from './sheet.mjs';
 import { arabLeagues, market } from './extra.mjs';
 import { LGS, COMPS } from '../site/hub.js';
+import { STARS } from '../site/nats.js';
 import { AR_NAMES, AR_TEAMS } from '../config/names.mjs';
 
 const DIR = process.env.DATA_DIR || 'site/data';
@@ -86,7 +87,7 @@ async function crawlPlayers(old) {
     if (ts.length) covered.add(l.slug);
     ts.forEach(({ team }) => teams.push({ l, team }));
   });
-  const failed = new Set(), players = [];
+  const failed = new Set(), players = [], arabs = new Map();
   for (const { team } of teams) if (team.logos?.[0]?.href) logos[team.displayName] = team.logos[0].href;
   const stat = (a, n) => a.statistics?.splits?.categories?.flatMap(c => c.stats).find(s => s.name === n)?.value ?? null;
   await pool(teams, 10, async ({ l, team }) => {
@@ -94,11 +95,15 @@ async function crawlPlayers(old) {
     try { j = await get(`${API}/${l.slug}/teams/${team.id}/roster`); } catch (e) { failed.add(String(team.id)); throw e; }
     for (const a of (j.athletes || []).flatMap(x => x.items || [x])) {
       const nat = [a.citizenship, a.citizenshipCountry?.name, a.flag?.alt].filter(Boolean).join('|');
-      if (!/morocc/i.test(nat) && !(a.displayName in AR_NAMES && a.displayName !== 'Bono')) continue;
-      players.push({ id: String(a.id), name: a.displayName, team: team.displayName, teamId: String(team.id), logo: team.logos?.[0]?.href || '',
+      const morocco = /morocc/i.test(nat) || (a.displayName in AR_NAMES && a.displayName !== 'Bono');
+      const other = !morocco && ARAB_NAT.find(([re]) => new RegExp(re, 'i').test(nat.split('|')[0]))?.[1];
+      // السعوديون في دوريهم ليسوا محترفين في الخارج
+      if (!morocco && (!other || (other === 'sa' && l.slug.startsWith('ksa')))) continue;
+      const row = { id: String(a.id), name: a.displayName, team: team.displayName, teamId: String(team.id), logo: team.logos?.[0]?.href || '',
         slug: l.slug, league: l.name, cc: l.cc, tier: l.tier, pos: a.position?.abbreviation || '', age: a.age || null,
         num: a.jersey || '', cm: a.height ? Math.round(a.height * 2.54) : null, apps: stat(a, 'appearances'), goals: stat(a, 'totalGoals'), assists: stat(a, 'goalAssists'),
-        injured: (a.injuries || []).length > 0, src: 'espn' });
+        injured: (a.injuries || []).length > 0, src: 'espn' };
+      if (morocco) players.push(row); else arabs.set(row.id, { ...row, nat: other });
     }
   });
   // فشل جلب فريق لا يحذف لاعبيه
@@ -107,7 +112,7 @@ async function crawlPlayers(old) {
   const known = new Set(players.map(p => norm(p.name)));
   for (const p of wiki) if (!known.has(norm(p.name))) { known.add(norm(p.name)); players.push(p); }
   const uniq = new Map(players.map(p => [`${p.id}|${p.teamId}`, p]));
-  return { players: [...uniq.values()], covered: covered.size };
+  return { players: [...uniq.values()], arabs: [...arabs.values()], covered: covered.size };
 }
 const PREFIX = `PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX p: <http://www.wikidata.org/prop/>
 PREFIX ps: <http://www.wikidata.org/prop/statement/> PREFIX pq: <http://www.wikidata.org/prop/qualifier/> PREFIX skos: <http://www.w3.org/2004/02/skos/core#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n`;
@@ -186,7 +191,7 @@ async function crawlMatches(players, old, meta) {
       const side = s => c.competitors.find(x => x.homeAway === s);
       const H = side('home'), W = side('away'); if (!H || !W) continue;
       const national = [H, W].some(x => x.team.displayName === 'Morocco');
-      const pl = [H, W].flatMap(x => (byTeam[String(x.team.id)] || []).map(p => ({ id: p.id, name: p.name, team: String(x.team.id), injured: p.injured })));
+      const pl = [H, W].flatMap(x => (byTeam[String(x.team.id)] || []).map(p => ({ id: p.id, name: p.name, team: String(x.team.id), injured: p.injured, nat: p.nat || 'ma' })));
       if (!pl.length && !national) continue;
       const slug = ids[e.uid?.match(/l:(\d+)/)?.[1]] || 'all';
       const t = x => ({ id: String(x.team.id), name: x.team.displayName, logo: x.team.logo || x.team.logos?.[0]?.href || '', score: x.score ?? '' });
@@ -264,7 +269,7 @@ async function published(players, old) {
     await findPhotos(list.map(i => i.meta.player || i.meta.person));
     return list.map(({ number, title, text, meta, closed_at }) => {
       const f = meta.photo || photos[meta.player] || photos[meta.person];
-      return { id: number, title, text, date: meta.publishedAt || closed_at, section: meta.section in SECTIONS ? meta.section : 'world', league: meta.league || null, video: /^[\w-]{11}$/.test(meta.video || '') ? meta.video : null, cat: meta.category || 'general', hot: !!meta.urgent, reviewed: !!meta.publishedAt,
+      return { id: number, title, text, nat: meta.nat || null, date: meta.publishedAt || closed_at, section: meta.section in SECTIONS ? meta.section : 'world', league: meta.league || null, video: /^[\w-]{11}$/.test(meta.video || '') ? meta.video : null, cat: meta.category || 'general', hot: !!meta.urgent, reviewed: !!meta.publishedAt,
         player: meta.player || null, playerAr: meta.player ? ar(meta.player) : null, sources: (meta.sources || []).map(x => ({ name: x.name, url: x.url })), pic: f ? { f } : null };
     }).sort((a, b) => b.date.localeCompare(a.date));
   } catch (e) { problems.push(`articles: ${e.message}`); return old; }
@@ -273,19 +278,23 @@ async function published(players, old) {
 // ---------- التشغيل ----------
 const meta = await load('meta.json', {});
 let store = await load('players.json', { players: [] });
+let arabStore = await load('arabs.json', { players: [] });
 const today = now.toISOString().slice(0, 10);
-if (FORCE || !store.players.length || (meta.fullDay !== today && now.getUTCHours() >= 5)) {
+if (FORCE || !store.players.length || !arabStore.players.length || (meta.fullDay !== today && now.getUTCHours() >= 5)) {
   const r = await crawlPlayers(store.players);
   try { await save('talents.json', { updated: now.toISOString(), players: await youngTalents() }); } catch (e) { problems.push(`talents: ${e.message}`); }
+  if (r.covered && r.arabs.length) { arabStore = { updated: now.toISOString(), players: r.arabs }; }
   if (r.players.length) { store = { updated: now.toISOString(), players: r.players }; if (r.covered) meta.fullDay = today; }
 }
-const matches = await crawlMatches(store.players, (await load('matches.json', { events: [] })).events, meta);
+const matches = await crawlMatches([...store.players, ...arabStore.players], (await load('matches.json', { events: [] })).events, meta);
 await crawlTv(matches, meta);
 await save('leagues.json', await leagueLogos(await load('leagues.json', {})));
-await findPhotos(store.players.map(p => p.name));
+await findPhotos([...STARS.map(s => s[0]), ...store.players.map(p => p.name)]);
+await findPhotos(arabStore.players.map(p => p.name));
+for (const p of arabStore.players) p.photo = photos[p.name] || '';
 for (const p of store.players) p.photo = photos[p.name] || '';
-await arabicNames([...store.players.flatMap(p => [p.name, p.team]), ...matches.flatMap(m => [m.home.name, m.away.name])]);
-for (const p of store.players) { p.ar = ar(p.name); p.teamAr = ar(p.team); }
+await arabicNames([...arabStore.players.map(p => p.name), ...store.players.flatMap(p => [p.name, p.team]), ...matches.flatMap(m => [m.home.name, m.away.name])]);
+for (const p of [...store.players, ...arabStore.players]) { p.ar = ar(p.name); p.teamAr = ar(p.team); }
 for (const m of matches) { m.home.ar = ar(m.home.name); m.away.ar = ar(m.away.name); m.players.forEach(p => { p.ar = ar(p.name); }); m.goals.forEach(g => { g.ar = ar(g.name); }); }
 const before = (await load('articles.json', { list: [] })).list;
 const auto = await autoNews({ get, api: API, now, matches, arab: await load('arab.json', {}), old: before, problems });
@@ -299,8 +308,13 @@ if (process.env.SHEET_ID) {
     sheet = s.news; await save('values.json', s.values);
   } catch (e) { problems.push(`sheet: ${e.message}`); }
 }
-const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet)), ...auto, ...sheet].sort((a, b) => b.date.localeCompare(a.date));
+// أخبار محررة في config/editorial.json، بنفس أعمدة ورقة News
+const edited = newsItems(JSON.parse(await readFile(new URL('../config/editorial.json', import.meta.url), 'utf8')).map(r => ({ published: 'yes', ...r })), now, 'hand');
+await findPhotos(edited.map(a => a.person));
+for (const a of edited) if (!a.img && !a.pic && photos[a.person]) a.pic = { f: photos[a.person] };
+const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...sheet, ...edited].sort((a, b) => b.date.localeCompare(a.date));
 await save('players.json', store);
+await save('arabs.json', arabStore);
 // ترتيب الدوريات العربية كل 6 ساعات، وقيم اللاعبين مرة في الأسبوع
 const stale = (k, hours) => FORCE || !meta[k] || +now - new Date(meta[k]) > hours * 36e5;
 if (stale('arabAt', 6)) { const arab = await arabLeagues({ now, old: await load('arab.json', {}), problems }); if (Object.keys(arab).length) { await save('arab.json', arab); meta.arabAt = now.toISOString(); } }
