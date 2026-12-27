@@ -78,7 +78,7 @@ async function youngTalents() {
   });
   return out;
 }
-async function crawlPlayers(old) {
+async function crawlPlayers(old, oldArabs = []) {
   const leagues = LEAGUES.filter(l => l.slug);
   const teams = [], covered = new Set();
   await pool(leagues, 6, async l => {
@@ -90,7 +90,7 @@ async function crawlPlayers(old) {
   const failed = new Set(), players = [], arabs = new Map();
   for (const { team } of teams) if (team.logos?.[0]?.href) logos[team.displayName] = team.logos[0].href;
   const stat = (a, n) => a.statistics?.splits?.categories?.flatMap(c => c.stats).find(s => s.name === n)?.value ?? null;
-  await pool(teams, 10, async ({ l, team }) => {
+  await pool(teams, 5, async ({ l, team }) => {
     let j;
     try { j = await get(`${API}/${l.slug}/teams/${team.id}/roster`); } catch (e) { failed.add(String(team.id)); throw e; }
     for (const a of (j.athletes || []).flatMap(x => x.items || [x])) {
@@ -108,6 +108,7 @@ async function crawlPlayers(old) {
   });
   // فشل جلب فريق لا يحذف لاعبيه
   for (const p of old) if (p.src === 'espn' && (failed.has(p.teamId) || !covered.has(p.slug)) && !players.some(q => q.id === p.id)) players.push(p);
+  for (const p of oldArabs) if ((failed.has(p.teamId) || !covered.has(p.slug)) && !arabs.has(p.id)) arabs.set(p.id, p);
   const wiki = await wikidata().catch(e => (problems.push(`wikidata: ${e.message}`), old.filter(p => p.src === 'wikidata')));
   const known = new Set(players.map(p => norm(p.name)));
   for (const p of wiki) if (!known.has(norm(p.name))) { known.add(norm(p.name)); players.push(p); }
@@ -283,7 +284,7 @@ let store = await load('players.json', { players: [] });
 let arabStore = await load('arabs.json', { players: [] });
 const today = now.toISOString().slice(0, 10);
 if (FORCE || !store.players.length || !arabStore.players.length || (meta.fullDay !== today && now.getUTCHours() >= 5)) {
-  const r = await crawlPlayers(store.players);
+  const r = await crawlPlayers(store.players, arabStore.players);
   try { await save('talents.json', { updated: now.toISOString(), players: await youngTalents() }); } catch (e) { problems.push(`talents: ${e.message}`); }
   if (r.covered && r.arabs.length) { arabStore = { updated: now.toISOString(), players: r.arabs }; }
   if (r.players.length) { store = { updated: now.toISOString(), players: r.players }; if (r.covered) meta.fullDay = today; }
