@@ -399,7 +399,7 @@ function render(keep) {
   if (five.length && tk.dataset.k !== k) { tk.dataset.k = k; const l = (h) => five.map(n => `<a ${h ? 'aria-hidden="true" tabindex="-1"' : ''} class="${hot(n) ? 'hot' : ''}" href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a>`).join(''); tk.innerHTML = `<b>آخر الأخبار</b><div class="belt"><div class="run">${l()}${l(1)}</div></div>`; }
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
-  if (i.closest('.reel')) i.closest('figure').remove(); else if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'img/icon-512.png'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
+  if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'img/icon-512.png'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
 addEventListener('hashchange', () => { S.shown = 30; if (!location.hash.startsWith('#/matches/')) S.jump = null; const y = scrollY; render(); if (/^#\/(lnews|fifa|market\/|talents\/|guide\/n-|news\/|matches\/n-|league\/[a-z]+~)/.test(location.hash)) scrollTo(0, y); else if (!S.jump) scrollTo(0, 0); });
 // ---------- الكاروسيل ----------
 let rest = 0; // بعد أي لمسة من الزائر نتوقف عن التمرير الآلي 20 ثانية
@@ -427,14 +427,28 @@ main.addEventListener('click', e => {
 main.addEventListener('change', e => { if (e.target.matches('.nat-pick')) { S.nat = e.target.value; render(); } if (e.target.matches('.cup-pick')) location.hash = `#/cups/${e.target.value}`; });
 main.addEventListener('input', e => { if (e.target.matches('.find')) { S.q = e.target.value; $('#found').innerHTML = found(S.countries); } });
 const HERO = [["hakimi", "أشرف حكيمي", "FC Salzburg gegen Paris Saint-Germain UEFA Champions League 58.jpg", "Werner100359", "CC BY-SA 4.0"], ["brahim", "إبراهيم دياز", "Brahim Diaz France v Morocco 9 July 2026-107.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["aguerd", "نايف أكرد", "Nayef Aguerd vs Niger, 5 Sept 2025.jpg", "Laloumance", "CC BY 4.0"], ["mazraoui", "نصير مزراوي", "Noussair Mazraoui Brazil V Morocco 13 June 2026-98.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["bouaddi", "أيوب بوعدي", "Ayyoub Bouaddi Brazil V Morocco 13 June 2026-164.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["bounou", "ياسين بونو", "Yassine Bounou Brazil V Morocco 13 June 2026-169.jpg", "Bryan Berlin", "CC BY-SA 4.0"], ["khannouss", "بلال الخنوس", "Bilal El Khannouss Brazil V Morocco 13 June 2026-91.jpg", "Bryan Berlin", "CC BY-SA 4.0"]];
-// البانر: شريط لصور المحترفين العرب يمر باستمرار
+// البانر: كل 3 ثوانٍ تذوب صورة خانة واحدة في صورة لاعب غير ظاهر
+const crew = $('#mast .crew'), shot = i => `<img data-i="${i}" src="${HERO[i][0] ? `img/${HERO[i][0]}.webp` : esc(file(HERO[i][2], 500))}" alt="${esc(HERO[i][1])}">`;
+const waiting = []; let turn = 0;
+// صور النجوم العرب من Wikimedia Commons، بالتناوب مع صور المغاربة المحفوظة
 async function banner() {
   const photos = await fetch('data/photos.json').then(r => r.json()).catch(() => ({}));
-  const local = HERO.map(h => [`img/${h[0]}.webp`, h[1]]), stars = STARS.filter(([n]) => photos[n]).map(([n, ar]) => [file(photos[n], 400), ar]);
-  const all = local.flatMap((x, i) => stars[i] ? [x, stars[i]] : [x]).concat(stars.slice(local.length));
-  const cards = copy => all.map(([src, name]) => `<figure ${copy ? 'aria-hidden="true"' : ''}><img src="${esc(src)}" alt="${esc(name)}"><figcaption>${esc(name)}</figcaption></figure>`).join('');
-  $('#mast .crew').innerHTML = `<div class="reel" style="animation-duration:${all.length * 5}s">${cards()}${cards(true)}</div>`;
+  const local = HERO.map((_, i) => i), stars = STARS.filter(([n]) => photos[n]).map(([n, ar]) => HERO.push(['', ar, photos[n]]) - 1);
+  const order = local.flatMap((i, k) => stars[k] == null ? [i] : [i, stars[k]]).concat(stars.slice(local.length));
+  crew.innerHTML = order.slice(0, 5).map(i => `<div class="slot">${shot(i)}</div>`).join('');
+  waiting.push(...order.slice(5));
 }
+setInterval(() => {
+  if (document.hidden || $('#mast').hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const shown = [...crew.children].filter(s => s.offsetWidth), slot = shown[(turn++ * 2) % shown.length]; if (!slot) return;
+  if (!waiting.length) return;
+  const old = slot.lastElementChild, next = waiting.shift();
+  // لا يظهر لاعب في خانتين
+  if (crew.querySelector(`img[data-i="${next}"]`)) { waiting.push(next); return; }
+  waiting.push(+old.dataset.i);
+  slot.insertAdjacentHTML('beforeend', shot(next)); const img = slot.lastElementChild; img.className = 'enter';
+  img.decode().catch(() => {}).then(() => { img.classList.remove('enter'); setTimeout(() => old.remove(), 1500); });
+}, 3000);
 banner();
 await pull(); render(); live(); lineups().then(() => render(true));
 setInterval(live, 3e4);

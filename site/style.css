@@ -200,7 +200,7 @@ table.std.rank :is(th,td):nth-child(n){display:table-cell}table.std tr.home td{b
 .market .face{width:96px;height:96px;font-size:2rem}.market .rank{position:absolute;top:8px;inset-inline-start:10px;font-weight:700;color:var(--soft)}.market small{color:var(--soft)}.market strong{font:700 1.15rem var(--disp);color:var(--violet)}
 .market i{font-style:normal;color:var(--soft)}.market i.up{color:#0B7A43;font-weight:700}.market i.down{color:var(--red);font-weight:700}
 /* صورة الخبر أقصر */
-.item{min-height:0}.item .pic{height:150px!important;min-height:0!important;align-self:start}@media(max-width:560px){.item .pic{height:136px!important}}
+
 .logos.mini{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.logos.mini a{padding:10px 6px;gap:6px;border-radius:12px;font-size:.8rem;line-height:1.4}.logos.mini img,.logos.mini .letter{width:36px;height:36px;font-size:1rem}
 .tabs .flag{width:24px;height:16px;object-fit:cover;vertical-align:middle;margin-inline-end:4px}
 .rows{list-style:none;padding:0;background:#fff;border:2px solid var(--line);border-radius:16px;overflow:hidden}
@@ -216,8 +216,8 @@ header nav{flex-wrap:wrap!important;overflow:visible!important;justify-content:f
 .logos a[aria-current]{border-color:var(--violet);background:var(--mist)}
 .tabs.flags,.tabs.wrapped{flex-wrap:wrap;overflow:visible}.tabs.flags a,.tabs.wrapped a{padding:6px 10px;font-size:.88rem}
 .lgbox{background:#fff;border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:0 14px}.lgbox summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;cursor:pointer;font-weight:700}
-.item{--pw:200px}.side .item{--pw:150px}.item .pic{height:172px!important}
-@media(max-width:560px){.item,.side .item{--pw:142px}.item .pic{height:164px!important}}
+.item{--pw:200px}.side .item{--pw:150px}
+@media(max-width:560px){.item,.side .item{--pw:142px}}
 .crew{display:flex}.crew .slot{flex:1}
 
 /* القائمة الجانبية */
@@ -231,14 +231,6 @@ header nav a[aria-current]{border-inline-start-color:var(--orchid)!important;bac
 .menu-open header nav{visibility:visible;transform:none}.menu-open header nav a{opacity:1;transform:none;transition-delay:calc(var(--i)*30ms + 80ms)}
 .menu-open .burger{position:relative;z-index:40}.menu-open{overflow:hidden}
 .shade{position:fixed;inset:0;background:#0b0620a6;opacity:0;visibility:hidden;transition:.3s;z-index:15}.menu-open .shade{opacity:1;visibility:visible}
-/* شريط الصور */
-.crew{display:block!important;height:auto!important;max-width:none!important;overflow:hidden;direction:ltr;padding:10px 0}
-.reel{display:flex;width:max-content;animation:reel linear infinite}.reel:hover{animation-play-state:paused}
-.reel figure{margin:0 5px;position:relative;width:clamp(130px,17vw,210px);aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#ffffff14}
-.reel img{width:100%;height:100%;object-fit:cover;object-position:50% 12%}
-.reel figcaption{position:absolute;inset:auto 0 0;padding:22px 8px 6px;background:linear-gradient(#0000,#000c);color:#fff;font-weight:700;font-size:.85rem;text-align:center;direction:rtl}
-@keyframes reel{to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.reel{animation:none}.crew{overflow-x:auto}header nav,header nav a,.burger i{transition:none}}
 /* شبكة الأعلام */
 .flaggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;margin:12px 0 16px}
 .flaggrid a{display:grid;justify-items:center;align-content:start;gap:6px;padding:10px 4px;background:#fff;border:2px solid var(--line);border-radius:12px;font-size:.82rem;font-weight:500;text-align:center;line-height:1.35}
@@ -266,3 +258,4 @@ header nav a[aria-current]{border-inline-start-color:var(--orchid)!important;bac
 .poll button[aria-pressed=true]{border-color:var(--violet)}.poll button:disabled{cursor:default}.poll b{margin-inline-start:auto}.poll i{position:absolute;bottom:0;inset-inline-start:0;height:4px;background:var(--violet)}.poll .flag{width:30px;height:20px;object-fit:cover}
 .tvlist .c .tiles .tile{display:flex!important;flex-direction:column;justify-content:center;align-items:center;width:70px!important;height:46px;gap:2px!important}
 .tvlist .c .tile img{width:52px!important;height:18px!important}.tvlist .c .tile span{font-size:.6rem!important;max-width:64px!important;text-overflow:ellipsis;direction:ltr}
+.item{min-height:150px}
