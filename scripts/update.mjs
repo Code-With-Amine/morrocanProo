@@ -6,6 +6,7 @@ import { SECTIONS } from '../site/sections.js';
 import { autoNews } from './autonews.mjs';
 import { newsItems } from './sheet.mjs';
 import { arabLeagues, market } from './extra.mjs';
+import { official } from './official.mjs';
 import { LGS, COMPS } from '../site/hub.js';
 import { STARS } from '../site/nats.js';
 import { AR_NAMES, AR_TEAMS } from '../config/names.mjs';
@@ -343,6 +344,8 @@ await save('transfers.json', { list: transfers });
 // ترتيب الدوريات العربية كل 6 ساعات، وقيم اللاعبين مرة في الأسبوع
 const stale = (k, hours) => FORCE || !meta[k] || +now - new Date(meta[k]) > hours * 36e5;
 if (stale('arabAt', 6)) { const arab = await arabLeagues({ now, old: await load('arab.json', {}), problems }); if (Object.keys(arab).length) { await save('arab.json', arab); meta.arabAt = now.toISOString(); } }
+// المواقع الرسمية تُقرأ كل ساعة وتحل محل جدول ويكيبيديا
+if (stale('officialAt', 1)) { await save('arab.json', await official(await load('arab.json', {}), { now, problems })); meta.officialAt = now.toISOString(); }
 if (stale('marketAt', 168)) {
   try {
     const l = await market();

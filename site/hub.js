@@ -34,5 +34,6 @@ export async function espnScorers(slug) {
 }
 export const scorersHtml = (l, tr = x => x) => l.length ? table(['#', 'اللاعب', 'الفريق', 'الأهداف'], l.map((s, i) => `<tr><td>${i + 1}</td><td><bdi>${esc(s.name)}</bdi></td><td>${name(s.logo, tr(s.team))}</td><td>${esc(s.goals)}</td></tr>`)) : empty('لم تتوفر لائحة الهدافين بعد.');
 export const wikiTable = d => table(['#', 'الفريق', 'لعب', 'فاز', 'تعادل', 'خسر', 'له', 'عليه', 'الفارق', 'النقاط'],
-  d.table.map((t, i) => `<tr><td>${i + 1}</td><td>${name('', t.ar || t.name)}</td>${[t.p, t.w, t.d, t.l, t.gf, t.ga, t.gd, t.pts].map(v => `<td>${esc(v)}</td>`).join('')}</tr>`));
+  d.table.map((t, i) => `<tr><td>${i + 1}</td><td>${name('', t.ar || t.name)}</td>${[t.p, t.w, t.d, t.l, t.gf, t.ga, t.gd, t.pts].map(v => `<td>${esc(v)}</td>`).join('')}</tr>`))
+  + `<p class="note">المصدر: ${esc(d.source || 'ويكيبيديا')}. آخر جلب: <bdi>${esc(String(d.at || '').slice(0, 10))}</bdi></p>`;
 export const teamsHtml = teams => teams.length ? `<ul class="clubs">${teams.map(t => `<li>${img(t.logo)}<bdi>${esc(t.name)}</bdi></li>`).join('')}</ul>` : empty('لم تتوفر لائحة الفرق بعد.');
