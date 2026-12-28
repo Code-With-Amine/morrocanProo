@@ -331,6 +331,10 @@ for (const a of auto) { const f = [a.player, a.star, ...a.cands || []].map(n => 
 const edited = newsItems(JSON.parse(await readFile(new URL('../config/editorial.json', import.meta.url), 'utf8')).map(r => ({ published: 'yes', ...r })), now, 'hand');
 await findPhotos(edited.map(a => a.person));
 for (const a of edited) if (!a.img && !a.pic && photos[a.person]) a.pic = { f: photos[a.person] };
+const TEAMS_AR = JSON.parse(await readFile(new URL('../site/teams-ar.json', import.meta.url), 'utf8'));
+const latin = Object.keys(TEAMS_AR).sort((a, b) => b.length - a.length).map(k => [new RegExp(`(?<![A-Za-z])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z])`, 'g'), TEAMS_AR[k]]);
+const arabic = s => latin.reduce((t, [re, to]) => t.replace(re, to), s);
+for (const n of auto) { n.title = arabic(n.title); n.text = arabic(n.text); }
 const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...edited].sort((a, b) => b.date.localeCompare(a.date));
 await save('players.json', store);
 await save('arabs.json', arabStore);
