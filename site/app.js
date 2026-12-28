@@ -26,6 +26,7 @@ const ownItem = r => {
   return { id: `own-${r.id}`, title: r.title, text: r.text || '', section: r.section, league: r.league || null, nat: r.nat || null, cat: r.cat || 'general', date: r.date, age: +r.age || null, club: r.club || null,
     img: photo, video: String(r.video || '').match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/)?.[1] || null, sources: r.source ? [{ name: r.source }] : [] };
 };
+let counted = false;
 async function pull() {
   // قيم يحدّثها صاحب الموقع بيده في values.json وتسبق قيم المجموعة
   const read = f => fetch(f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
@@ -36,6 +37,7 @@ async function pull() {
   const [trs, slg] = await Promise.all(['transfers', 'slugs'].map(j));
   if (trs) S.transfers = trs.list; if (slg) S.slugs = slg;
   S.vote = (await read('api.json')).url || '';
+  if (!counted && S.vote) { counted = true; hit(); }
   const own = S.vote ? await fetch(`${S.vote}?q=news`, { signal: AbortSignal.timeout(8000) }).then(r => r.json()).catch(() => null) : null;
   if (own) {
     if (n) n.list = [...n.list, ...own.news.map(ownItem)].sort((a, b) => b.date.localeCompare(a.date));
@@ -453,6 +455,18 @@ ${Object.entries(rest).map(([n, l]) => `<section class="division"><h2>${league(l
 }
 
 // ---------- الإطار ----------
+// إحصاء مجهول للوحة الإدارة: معرف عشوائي وعدد ثواني ظهور الصفحة، بلا أي معلومة شخصية
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join('');
+const visit = rid();
+let shown = 0, since = document.hidden ? 0 : Date.now();
+function hit() {
+  if (!S.vote || navigator.webdriver) return;
+  let visitor = localStorage.getItem('visitor'); if (!visitor) localStorage.setItem('visitor', visitor = rid());
+  navigator.sendBeacon(S.vote, JSON.stringify({ action: 'hit', visit, visitor, seconds: Math.round((shown + (since ? Date.now() - since : 0)) / 1000) }));
+}
+addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (since) shown += Date.now() - since; since = 0; hit(); } else since = Date.now();
+});
 main.addEventListener('submit', async e => {
   if (!e.target.classList.contains('contact')) return;
   e.preventDefault();
@@ -487,6 +501,8 @@ function render(keep) {
   pos.forEach(([id, x]) => { const t = document.getElementById(id); if (t) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; } });
   menu(false);
   document.querySelectorAll('header nav a').forEach(a => a.getAttribute('href') === `#/${page === 'arab' || page === 'world' ? 'lnews' : page === 'story' ? 'news' : page === 'league' ? 'leagues' : page === 'match' ? 'matches' : page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const strip = $('.strip'), cur = strip.querySelector('[aria-current]');
+  if (cur) strip.scrollBy({ left: cur.getBoundingClientRect().left + cur.offsetWidth / 2 - innerWidth / 2 });
   if (page === 'matches' && arg && S.jump !== arg) { S.jump = arg; $(`#m${CSS.escape(arg)}`)?.scrollIntoView({ block: 'center' }); }
   $('#mast').hidden = page !== '';
   const five = S.all.filter(n => !['moment', 'fans', 'wfans', 'talent'].includes(n.section)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5), k = five.map(n => n.id + hot(n)).join(), tk = $('#ticker');

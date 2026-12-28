@@ -21,8 +21,11 @@ function gate() {
 <label>كلمة المرور<input type="password" name="password" required autocomplete="current-password" dir="ltr"></label><button class="go" ${API ? '' : 'disabled'}>دخول</button></form>
 ${API ? '' : '<p class="note">الدخول غير مفعّل بعد: يجب نشر سكريبت Google Sheet ووضع رابطه في api.json.</p>'}`;
 }
-function panel(news, messages = []) {
+const span = s => s >= 3600 ? `${Math.floor(s / 3600)} س ${Math.floor(s % 3600 / 60)} د` : s >= 60 ? `${Math.floor(s / 60)} د ${s % 60} ث` : `${s} ث`;
+const dashboard = s => s ? `<h2>الزوار</h2><div class="stats">${[['today', 'اليوم'], ['week', 'آخر 7 أيام'], ['month', 'آخر 30 يوماً'], ['all', 'منذ البداية']].map(([k, t]) => `<section><h3>${t}</h3><strong>${s[k].visitors}</strong><small>زائر</small><dl><div><dt>الزيارات</dt><dd>${s[k].visits}</dd></div><div><dt>متوسط المدة</dt><dd>${span(s[k].average)}</dd></div><div><dt>مجموع الوقت</dt><dd>${span(s[k].total)}</dd></div></dl></section>`).join('')}</div>` : '';
+function panel(news, messages = [], stats) {
   app.innerHTML = `<p><button class="btn" data-out>خروج</button></p>
+${dashboard(stats)}
 <form class="draft post"><h2>منشور جديد</h2>
 <label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>
 <label>العنوان<input type="text" name="title" required maxlength="200"></label><label>النص<textarea name="text" required></textarea></label>
@@ -42,7 +45,7 @@ function panel(news, messages = []) {
 }
 async function run(button, body, done) {
   if (button) button.disabled = true;
-  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); panel(r.news, r.messages); say(done); scrollTo(0, 0); }
+  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); panel(r.news, r.messages, r.stats); say(done); scrollTo(0, 0); }
   catch (e) {
     say(e instanceof TypeError || e instanceof SyntaxError ? 'تعذر الاتصال بالخادم. تأكد من رابط Web app.' : e.message);
     if (button) button.disabled = false; else { who = null; gate(); }

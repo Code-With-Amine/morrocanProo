@@ -14,6 +14,7 @@ function setup() {
   tab_('Values', ['player', 'value']);
   tab_('Votes', ['week', 'club']);
   tab_('Messages', ['date', 'name', 'reply', 'message']);
+  tab_('Visits', ['day', 'visit', 'visitor', 'seconds']);
 }
 
 function tab_(name, head) {
@@ -50,6 +51,33 @@ function doGet(e) {
   return json_(votes_());
 }
 
+const VISITS = ['day', 'visit', 'visitor', 'seconds'];
+const day_ = back => Utilities.formatDate(new Date(Date.now() - back * 864e5), 'Africa/Casablanca', 'yyyy-MM-dd');
+
+// زيارة واحدة = صف واحد تتحدث مدته
+function hit_(q) {
+  const id = /^[0-9a-f]{16}$/;
+  if (!id.test(q.visit) || !id.test(q.visitor)) return json_({ ok: false });
+  const seconds = Math.min(Math.max(Math.round(Number(q.seconds)) || 0, 0), 14400);
+  const lock = LockService.getScriptLock(); lock.waitLock(5000);
+  const sheet = tab_('Visits', VISITS), rows = sheet.getDataRange().getDisplayValues();
+  let i = rows.length - 1;
+  while (i > 0 && rows[i][1] !== 'v' + q.visit) i--;
+  if (i > 0) sheet.getRange(i + 1, 4).setValue(seconds);
+  else { sheet.appendRow(["'" + day_(0), 'v' + q.visit, 'u' + q.visitor, seconds]); if (rows.length > 40000) sheet.deleteRow(2); }
+  lock.releaseLock();
+  return json_({ ok: true });
+}
+
+function stats_() {
+  const rows = rows_('Visits', VISITS);
+  const sum = from => {
+    const list = rows.filter(r => r.day >= from), timed = list.filter(r => +r.seconds > 0), total = timed.reduce((a, r) => a + +r.seconds, 0);
+    return { visitors: new Set(list.map(r => r.visitor)).size, visits: list.length, average: timed.length ? Math.round(total / timed.length) : 0, total };
+  };
+  return { today: sum(day_(0)), week: sum(day_(6)), month: sum(day_(29)), all: sum('') };
+}
+
 function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
 }
@@ -57,6 +85,7 @@ function hash_(s) {
 function doPost(e) {
   let q;
   try { q = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'طلب غير صالح' }); }
+  if (q.action === 'hit') return hit_(q);
   if (q.action === 'contact') {
     if (!q.name || !q.message) return json_({ ok: false });
     const lock = LockService.getScriptLock(); lock.waitLock(5000);
@@ -87,6 +116,6 @@ function doPost(e) {
       if (i > 0) sheet.getRange(i + 1, 2).setValue(v); else sheet.appendRow([safe_(q.player), v]);
     }
     SpreadsheetApp.flush();
-    return json_({ ok: true, news: rows_('News', NEWS).filter(r => r.title).slice(-60).reverse(), messages: rows_('Messages', ['date', 'name', 'reply', 'message']).slice(-30).reverse() });
+    return json_({ ok: true, news: rows_('News', NEWS).filter(r => r.title).slice(-60).reverse(), messages: rows_('Messages', ['date', 'name', 'reply', 'message']).slice(-30).reverse(), stats: stats_() });
   } finally { lock.releaseLock(); }
 }

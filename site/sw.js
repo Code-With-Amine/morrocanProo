@@ -1,5 +1,5 @@
 // الشبكة أولاً حتى تبقى النتائج والأخبار حديثة، والنسخة المحفوظة عند انقطاع الاتصال
-const CACHE = 'mp-v6';
+const CACHE = 'mp-v7';
 const SHELL = ['./', 'style.css', 'app.js', 'cups.js', 'hub.js', 'sections.js', 'nats.js', 'extra-pages.js', 'values.json', 'manifest.webmanifest', 'img/icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
