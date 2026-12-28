@@ -228,7 +228,7 @@ ${nat && m.players.length ? people(m) : ''}${eventsBox(m, full)}</li>`;
 }
 function leagueBlocks(list, nat) {
   const by = {}; for (const m of list) (by[`${m.slug}|${m.league}`] ||= []).push(m);
-  return Object.values(by).sort((a, b) => strength(a[0].slug) - strength(b[0].slug) || a[0].date.localeCompare(b[0].date))
+  return Object.values(by).sort((a, b) => !a[0].slug - !b[0].slug || strength(a[0].slug) - strength(b[0].slug) || a[0].date.localeCompare(b[0].date))
     .map(l => `<section class="comp"><h3>${league(l[0].slug, l[0].league)}</h3><ol class="mlist">${l.sort((a, b) => a.date.localeCompare(b.date)).map(m => matchRow(m, nat)).join('')}</ol></section>`).join('');
 }
 
