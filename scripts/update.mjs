@@ -4,7 +4,7 @@ import { COUNTRIES, LEAGUES, CUPS, tvPage } from '../config/leagues.mjs';
 import { LABELS, issues, hasRepo } from './issues.mjs';
 import { SECTIONS } from '../site/sections.js';
 import { autoNews } from './autonews.mjs';
-import { readSheet, newsItems } from './sheet.mjs';
+import { newsItems } from './sheet.mjs';
 import { arabLeagues, market } from './extra.mjs';
 import { LGS, COMPS } from '../site/hub.js';
 import { STARS } from '../site/nats.js';
@@ -320,19 +320,11 @@ const before = (await load('articles.json', { list: [] })).list;
 const auto = await autoNews({ get, api: API, now, matches: matches.filter(m => m.players.length || m.national), arab: await load('arab.json', {}), old: before, problems });
 await findPhotos(auto.flatMap(a => [a.player, a.star, ...a.cands || []]));
 for (const a of auto) { const f = [a.player, a.star, ...a.cands || []].map(n => photos[n]).find(Boolean); a.pic = f ? { f } : null; }
-// قاعدة بيانات صاحب الموقع في Google Sheets؛ عند تعذر قراءتها يبقى آخر ما قُرئ
-let sheet = before.filter(a => a.sheet);
-if (process.env.SHEET_ID) {
-  try {
-    const s = await readSheet(process.env.SHEET_ID, now);
-    sheet = s.news; await save('values.json', s.values);
-  } catch (e) { problems.push(`sheet: ${e.message}`); }
-}
 // أخبار محررة في config/editorial.json، بنفس أعمدة ورقة News
 const edited = newsItems(JSON.parse(await readFile(new URL('../config/editorial.json', import.meta.url), 'utf8')).map(r => ({ published: 'yes', ...r })), now, 'hand');
 await findPhotos(edited.map(a => a.person));
 for (const a of edited) if (!a.img && !a.pic && photos[a.person]) a.pic = { f: photos[a.person] };
-const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...sheet, ...edited].sort((a, b) => b.date.localeCompare(a.date));
+const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...edited].sort((a, b) => b.date.localeCompare(a.date));
 await save('players.json', store);
 await save('arabs.json', arabStore);
 // ترتيب الدوريات العربية كل 6 ساعات، وقيم اللاعبين مرة في الأسبوع

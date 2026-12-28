@@ -20,16 +20,26 @@ const CAT = { injury: 'إصابات', transfer: 'انتقالات', quote: 'تص
 const POS = { G: 'حارس', D: 'مدافع', M: 'وسط', F: 'مهاجم' };
 
 const S = { tvAll: [], wfans: [], talentPosts: [], vote: '', votes: null, newsNat: 'ma', matches: [], players: [], arabs: [], pros: [], who: 'all', countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
+const ownItem = r => {
+  const photo = /^https:\/\/\S+$/.test(r.photo || '') ? r.photo : null;
+  return { id: `own-${r.id}`, title: r.title, text: r.text || '', section: r.section, league: r.league || null, nat: r.nat || null, cat: r.cat || 'general', date: r.date, age: +r.age || null, club: r.club || null,
+    img: photo, video: String(r.video || '').match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/)?.[1] || null, sources: r.source ? [{ name: r.source }] : [] };
+};
 async function pull() {
   // قيم يحدّثها صاحب الموقع بيده في values.json وتسبق قيم المجموعة
   const read = f => fetch(f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
-  const hand = Object.assign({}, ...await Promise.all(['values.json', 'data/values.json'].map(read)));
+  const hand = Object.assign({}, ...await Promise.all(['values.json'].map(read)));
   const j = f => fetch(`data/${f}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
   const [m, p, n, c, ch, lg, tl, ar, mk, ap] = await Promise.all(['matches', 'players', 'articles', 'countries', 'channels', 'leagues', 'talents', 'arab', 'market', 'arabs'].map(j));
   if (ap) S.arabs = ap.players;
+  S.vote = (await read('api.json')).url || '';
+  const own = S.vote ? await fetch(`${S.vote}?q=news`, { signal: AbortSignal.timeout(8000) }).then(r => r.json()).catch(() => null) : null;
+  if (own) {
+    if (n) n.list = [...n.list, ...own.news.map(ownItem)].sort((a, b) => b.date.localeCompare(a.date));
+    for (const r of own.values) if (+r.value > 0) hand[r.player] = +r.value;
+  }
   const hand2 = await read('talents-hand.json');
   if (m) { S.tvAll = m.events.filter(x => x.tv?.length); S.matches = S.tvAll.filter(x => x.players.length || x.national); S.updated = m.updated; }
-  S.vote = (await read('vote.json')).url || '';
   if (tl) S.talents = [...tl.players, ...hand2.players || []];
   if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; S.wfans = n.list.filter(a => a.section === 'wfans'); S.talentPosts = n.list.filter(a => a.section === 'talent').map(a => ({ name: a.title, cc: a.nat || 'ma', age: a.age, club: a.club })); } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => hand[p.name] && hand[p.name] !== p.value ? { ...p, value: hand[p.name], prev: p.value } : p).sort((a, b) => b.value - a.value) };
 }
@@ -178,7 +188,7 @@ let votesAt = 0;
 function loadVotes(q = '') {
   if (!S.vote || (!q && Date.now() - votesAt < 6e4)) return;
   votesAt = Date.now();
-  fetch(S.vote + q).then(r => r.json()).then(v => { S.votes = v; if (location.hash.startsWith('#/fans')) render(); }).catch(() => {});
+  fetch(`${S.vote}${q || '?q=votes'}`).then(r => r.json()).then(v => { S.votes = v; if (location.hash.startsWith('#/fans')) render(); }).catch(() => {});
 }
 
 // ---------- الصفحات ----------

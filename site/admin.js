@@ -1,0 +1,63 @@
+import { SECTIONS, LEAGUE_NEWS } from './sections.js';
+import { NATS } from './nats.js';
+// لوحة الإدارة: البريد وكلمة المرور يتحقق منهما سكريبت Google Sheet (الرابط في api.json)
+const app = document.querySelector('#app'), msg = document.querySelector('#msg');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CAT = { general: 'أخبار عامة', transfer: 'انتقالات', goal: 'أهداف', injury: 'إصابات', quote: 'تصريحات' };
+const options = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
+const API = (await fetch('api.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => ({}))).url || '';
+let who = JSON.parse(sessionStorage.getItem('admin') || 'null');
+
+// text/plain يتجنب طلب OPTIONS الذي لا يدعمه Apps Script
+async function send(body) {
+  const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...who, ...body }) }).then(r => r.json());
+  if (!r.ok) throw new Error(r.error);
+  return r;
+}
+const say = t => { msg.textContent = t; msg.className = t ? 'empty' : ''; };
+
+function gate() {
+  app.innerHTML = `<form class="gate"><label>البريد الإلكتروني<input type="email" name="email" required autocomplete="username" dir="ltr"></label>
+<label>كلمة المرور<input type="password" name="password" required autocomplete="current-password" dir="ltr"></label><button class="go" ${API ? '' : 'disabled'}>دخول</button></form>
+${API ? '' : '<p class="note">الدخول غير مفعّل بعد: يجب نشر سكريبت Google Sheet ووضع رابطه في api.json.</p>'}`;
+}
+function panel(news) {
+  app.innerHTML = `<p><button class="btn" data-out>خروج</button></p>
+<form class="draft post"><h2>منشور جديد</h2>
+<label>القسم<select name="section">${options(SECTIONS, 'ma')}</select></label>
+<label>العنوان<input type="text" name="title" required maxlength="200"></label><label>النص<textarea name="text" required></textarea></label>
+<label>النوع<select name="cat">${options(CAT, 'general')}</select></label>
+<label>الجنسية (لأخبار المحترفين والمواهب)<select name="nat"><option value="">بدون</option>${options(Object.fromEntries(NATS.map(n => [n[0], n[1]])))}</select></label>
+<label>الدوري (لأخبار الدوريات)<select name="league"><option value="">بدون</option>${options(Object.fromEntries(LEAGUE_NEWS.map(l => [l[0], l[1]])))}</select></label>
+<label>رابط صورة https (اختياري)<input type="url" name="photo" dir="ltr" pattern="https://.*"></label>
+<label>رابط فيديو يوتيوب (اختياري)<input type="url" name="video" dir="ltr"></label>
+<label>المصدر (اختياري)<input type="text" name="source" maxlength="80"></label>
+<p class="note">للمواهب: اختر قسم «موهبة»، واكتب اسم اللاعب في العنوان.</p>
+<label>العمر (للمواهب)<input type="number" name="age" min="8" max="16"></label><label>النادي (للمواهب)<input type="text" name="club" maxlength="60"></label>
+<div class="row"><button class="go">نشر</button></div></form>
+<form class="draft value"><h2>تحديث قيمة لاعب في البورصة</h2><label>اسم اللاعب بالإنجليزية كما في Transfermarkt<input type="text" name="player" required dir="ltr"></label>
+<label>القيمة باليورو<input type="number" name="value" required min="1000" step="1000" dir="ltr"></label><div class="row"><button class="go">حفظ</button></div></form>
+<h2>منشوراتي (${news.length})</h2>${news.map(n => `<form class="draft"><b>${esc(n.title)}</b><small>${esc(SECTIONS[n.section] || n.section)}</small><div class="row"><button class="no-go" type="button" data-del="${esc(n.id)}">حذف</button></div></form>`).join('') || '<p class="empty">لم تنشر شيئاً بعد.</p>'}`;
+}
+async function run(button, body, done) {
+  if (button) button.disabled = true;
+  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); panel(r.news); say(done); scrollTo(0, 0); }
+  catch (e) {
+    say(e instanceof TypeError || e instanceof SyntaxError ? 'تعذر الاتصال بالخادم. تأكد من رابط Web app.' : e.message);
+    if (button) button.disabled = false; else { who = null; gate(); }
+  }
+}
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target)), b = e.target.querySelector('button');
+  if (e.target.classList.contains('gate')) { who = f; run(b, { action: 'list' }, ''); }
+  else if (e.target.classList.contains('value')) run(b, { action: 'value', ...f }, 'حُفظت القيمة.');
+  else run(b, { action: 'add', post: f }, 'نُشر. يظهر في الموقع عند تحديث الصفحة.');
+});
+app.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if ('out' in b.dataset) { sessionStorage.removeItem('admin'); who = null; say(''); gate(); }
+  if (b.dataset.del && confirm('حذف هذا المنشور؟')) run(b, { action: 'del', id: b.dataset.del }, 'حُذف.');
+});
+if (who && API) run(null, { action: 'list' }, ''); else gate();
+localStorage.removeItem('gh-token');
