@@ -10,7 +10,7 @@ let who = JSON.parse(sessionStorage.getItem('admin') || 'null');
 
 // text/plain يتجنب طلب OPTIONS الذي لا يدعمه Apps Script
 async function send(body) {
-  const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...who, ...body }) }).then(r => r.json());
+  const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...who, ...body }), signal: AbortSignal.timeout(30000) }).then(r => r.json());
   if (!r.ok) throw new Error(r.error);
   return r;
 }
@@ -75,5 +75,5 @@ app.addEventListener('click', e => {
   if (b.dataset.delc && confirm('حذف هذا التعليق؟')) run(b, { action: 'delComment', id: b.dataset.delc }, 'حُذف التعليق.');
   if (b.dataset.del && confirm('حذف هذا المنشور؟')) run(b, { action: 'del', id: b.dataset.del }, 'حُذف.');
 });
-if (who && API) run(null, { action: 'list' }, ''); else gate();
+if (who && API) { app.innerHTML = '<p class="empty">جارٍ فتح لوحة الإدارة…</p>'; run(null, { action: 'list' }, ''); } else gate();
 localStorage.removeItem('gh-token');
