@@ -336,7 +336,11 @@ const TEAMS_AR = JSON.parse(await readFile(new URL('../site/teams-ar.json', impo
 const latin = Object.keys(TEAMS_AR).sort((a, b) => b.length - a.length).map(k => [new RegExp(`(?<![A-Za-z])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z])`, 'g'), TEAMS_AR[k]]);
 const arabic = s => latin.reduce((t, [re, to]) => t.replace(re, to), s);
 for (const n of auto) { n.title = arabic(n.title); n.text = arabic(n.text); }
-const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...edited].sort((a, b) => b.date.localeCompare(a.date));
+const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...edited];
+// الأرشيف: الأخبار الآلية القديمة تبقى في الموقع (حتى 1500 خبر)
+const current = new Set(list.map(n => n.id));
+list.push(...before.filter(a => a.auto && !current.has(a.id)).slice(0, 1500));
+list.sort((a, b) => b.date.localeCompare(a.date));
 await save('players.json', store);
 await save('arabs.json', arabStore);
 for (const t of transfers) t.ar = ar(t.name);

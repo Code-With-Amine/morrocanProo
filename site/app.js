@@ -7,6 +7,7 @@ import { gameClick } from './games.js';
 import { playYt, clip } from './video.js';
 import { stadiumsPage, stadiumName } from './stadiums.js';
 import { skillsPage } from './skills.js';
+import { paged, commentsBox, mount, talentForm, fanForm } from './community.js';
 import { NATS, NAT, STARS } from './nats.js';
 import { COMPS, LGS, LEAGUE_GROUPS, espnScorers, scorersHtml, wikiTable, teamsHtml } from './hub.js';
 const $ = s => document.querySelector(s), main = $('#main');
@@ -48,6 +49,7 @@ async function pull() {
   if (own) {
     if (n) n.list = [...n.list, ...own.news.map(ownItem)].sort((a, b) => b.date.localeCompare(a.date));
     for (const r of own.values) if (+r.value > 0) hand[r.player] = +r.value;
+    if (n) n.list = [...n.list, ...(own.fans || []).map(f => ({ ...ownItem({ ...f, section: 'wfans', source: f.name }), id: `fan-${f.id}`, kind: f.category }))].sort((a, b) => b.date.localeCompare(a.date));
   }
   const hand2 = await read('talents-hand.json');
   Object.assign(TEAMS, await read('teams-ar.json'));
@@ -56,7 +58,7 @@ async function pull() {
   if (!S.map) S.map = await fetch('map.json').then(r => r.json()).catch(() => null);
   if (m) { S.tvAll = m.events.filter(x => x.tv?.length); S.matches = S.tvAll.filter(x => x.players.length || x.national); S.updated = m.updated; }
   if (tl) S.talents = [...tl.players, ...hand2.players || []];
-  if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; for (const k of ['passion', 'learn', 'fun']) S[k] = n.list.filter(a => a.section === k); S.wfans = n.list.filter(a => a.section === 'wfans'); S.talentPosts = n.list.filter(a => a.section === 'talent').map(a => ({ name: a.title, cc: a.nat || 'ma', age: a.age, club: a.club })); } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => hand[p.name] && hand[p.name] !== p.value ? { ...p, value: hand[p.name], prev: p.value } : p).sort((a, b) => b.value - a.value) };
+  if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; for (const k of ['passion', 'learn', 'fun']) S[k] = n.list.filter(a => a.section === k); S.wfans = n.list.filter(a => a.section === 'wfans'); S.talentPosts = [...n.list.filter(a => a.section === 'talent').map(a => ({ name: a.title, cc: a.nat || 'ma', age: a.age, club: a.club })), ...(own?.talents || []).map(t => ({ name: t.player, cc: t.cc, age: +t.age, club: t.club, pos: t.pos }))]; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => hand[p.name] && hand[p.name] !== p.value ? { ...p, value: hand[p.name], prev: p.value } : p).sort((a, b) => b.value - a.value) };
 }
 
 // ---------- المباشر: يُسأل ESPN من المتصفح كل 30 ثانية ----------
@@ -316,7 +318,7 @@ ${list.length < 5 && stars.length ? `<h2>أبرز المحترفين ${esc(NAT[w
     return `<article class="story"><h1>${esc(n.title)}</h1><div class="by"><span>${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</span><span>${CAT[n.cat] || ''}</span>${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
 ${/^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img src="${esc(file(n.pic.f, 960))}" alt=""><figcaption>الصورة من ويكيميديا كومنز برخصة حرة</figcaption></figure>` : ''}
 ${String(n.text).split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')}
-${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}</li>`).join('')}</ul>` : ''}</article>`;
+${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}</li>`).join('')}</ul>` : ''}</article>${commentsBox(`story:${n.id}`)}`;
   },
   cups(slug) {
     const cur = CUPLIST.find(c => c[0] === slug && !c[2].domestic);
@@ -369,7 +371,7 @@ ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${es
     const cc = NAT[pick] ? pick : NAT[tab] ? tab : 'ma';
     const list = all.filter(p => p.cc === cc);
     const row = (p, i) => { const known = S.players.find(x => norm(x.name) === norm(p.name)), d = p.prev ? p.value - p.prev : 0; return `<li><span class="n">${i + 1}</span>${face({ name: p.name, ar: known?.ar || p.ar, photo: known?.photo || p.photo })}<span class="who"><b><bdi>${esc(known?.ar || p.ar || p.name)}</bdi></b><small><bdi>${esc(teamAr(p.team))}</bdi></small></span><span class="end"><strong>${money(p.value)}</strong>${d > 0 ? `<i class="up">▲ ${money(d)}</i>` : d < 0 ? `<i class="down">▼ ${money(-d)}</i>` : '<i>=</i>'}</span></li>`; };
-    return `<div class="page"><h1>${flag(cc)} بورصة اللاعبين ${esc(NAT[cc].many)}</h1></div>${list.length ? `<ol class="rows">${list.map(row).join('')}</ol>` : none('لا توجد قيم سوقية مجمعة لهذه الجنسية بعد.')}`;
+    return `<div class="page"><h1>${flag(cc)} بورصة اللاعبين ${esc(NAT[cc].many)}</h1></div>${list.length ? paged(list, 25, (part, from) => `<ol class="rows">${part.map((p, i) => row(p, from + i)).join('')}</ol>`) : none('لا توجد قيم سوقية مجمعة لهذه الجنسية بعد.')}`;
   },
   fifa(tab) {
     const scopes = [['all', 'العالم'], ['arab', 'المنتخبات العربية'], ['caf', 'أفريقيا'], ['afc', 'آسيا'], ['uefa', 'أوروبا'], ['conmebol', 'أمريكا الجنوبية'], ['concacaf', 'أمريكا الشمالية'], ['ofc', 'أوقيانوسيا']];
@@ -397,17 +399,18 @@ ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${es
 <p id="sent" role="status" class="note">${S.vote ? '' : 'نموذج المراسلة سيُفتح قريباً.'}</p>`,
   reports: () => `<div class="page"><h1>تقارير ومقالات</h1></div>${feed(S.reports)}`,
   talents(arg) {
-    if (!NAT[arg]) return `<div class="page"><h1><bdi>Scouting</bdi></h1><p>مواهب عمرها 16 سنة أو أقل. اختر الدولة.</p></div><div class="flaggrid">${NATS.map(([c, l]) => `<a href="#/talents/${c}">${flag(c)}<span>سكاوت ${l}</span></a>`).join('')}</div>`;
+    if (!NAT[arg]) return `<div class="page"><h1><bdi>Scouting</bdi></h1><p>مواهب عمرها 16 سنة أو أقل. اختر الدولة.</p></div>${talentForm('ma')}<div class="flaggrid">${NATS.map(([c, l]) => `<a href="#/talents/${c}">${flag(c)}<span>سكاوت ${l}</span></a>`).join('')}</div>`;
     const cc = arg;
     const list = [...S.talents, ...S.talentPosts].filter(p => p.cc === cc).sort((a, b) => ((b.goals || 0) + (b.assists || 0)) - ((a.goals || 0) + (a.assists || 0)) || (b.apps || 0) - (a.apps || 0) || a.age - b.age);
     return `<div class="page"><h1>${flag(cc)} <bdi>Scouting</bdi> ${esc(NAT[cc].land)}</h1><p>مواهب عمرها 16 سنة أو أقل، من كأس العالم لأقل من 17 سنة 2026 وتقارير صحفية.</p></div>
-${list.length ? `<ol class="rows">${list.map((p, i) => `<li><span class="n">${i + 1}</span>${flag(p.cc)}<span class="who"><b><bdi>${esc(p.name)}</bdi></b><small>${[POS[p.pos], p.age && `${p.age} سنة`, p.club && esc(p.club)].filter(Boolean).join('، ')}</small></span><span class="end">${!p.source && p.apps == null ? '' : p.source ? `<small>من تقرير صحفي</small>` : `<strong>${p.goals ?? 0} أهداف</strong><i>${p.apps ?? 0} مباريات</i>`}</span></li>`).join('')}</ol>` : none('لا توجد مواهب مسجلة لهذا البلد بعد.')}`;
+${talentForm(cc)}${list.length ? paged(list, 20, (part, from) => `<ol class="rows">${part.map((p, i) => `<li><span class="n">${from + i + 1}</span>${flag(p.cc)}<span class="who"><b><bdi>${esc(p.name)}</bdi></b><small>${[POS[p.pos], p.age && `${p.age} سنة`, p.club && esc(p.club)].filter(Boolean).join('، ')}</small></span><span class="end">${!p.source && p.apps == null ? '' : p.source ? `<small>من تقرير صحفي</small>` : `<strong>${p.goals ?? 0} أهداف</strong><i>${p.apps ?? 0} مباريات</i>`}</span></li>`).join('')}</ol>`) : none('لا توجد مواهب مسجلة لهذا البلد بعد.')}`;
   },
   arab: a => regionPage('arab', a, ctx()),
   world: a => regionPage('world', a, ctx()),
   lnews: () => `<div class="page"><h1>أخبار الدوريات والمنتخبات</h1></div>${tiles([['#/world', '🌐', 'أخبار الكرة العالمية'], ['#/arab', '🕌', 'أخبار الكرة العربية']])}`,
 };
-const shelfPage = (t, p, l) => `<div class="page"><h1>${t}</h1><p>${p}</p></div>${l.length ? `<div class="shelf">${l.map(feature).join('')}</div>` : none('لم يُنشر شيء هنا بعد.')}`;
+const shelf = l => paged(l, 12, part => `<div class="shelf">${part.map(feature).join('')}</div>`);
+const shelfPage = (t, p, l) => `<div class="page"><h1>${t}</h1><p>${p}</p></div>${l.length ? shelf(l) : none('لم يُنشر شيء هنا بعد.')}`;
 const ctx = () => ({ teamAr, newsMap, redraw: () => { if (location.hash.startsWith('#/stadiums')) render(); }, S, feed, feature, none, flag, esc, url, DS, voteHtml, lessons: `<div class="lessons">${LESSONS.slice(0, 3).map(([t, l]) => `<section><h2>${t}</h2><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></section>`).join('')}</div>` });
 // تصويت الأسبوع بثلاث فئات؛ يُحفظ الصوت باسم «الفئة:الفريق»
 function voteHtml(cat, head, tabs) {
@@ -514,7 +517,7 @@ function tickerNews(page, arg = '') {
   if (!list.length) { list = base; name = 'آخر الأخبار'; }
   return [name, [...list].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)];
 }
-const feed = l => (l.slice(0, S.shown).map(n => story(n)).join('') || none('لا توجد أخبار في هذا القسم حالياً.')) + (l.length > S.shown ? '<p><button class="btn" data-more>عرض المزيد</button></p>' : '');
+const feed = l => l.length ? paged(l, 10, part => part.map(n => story(n)).join('')) : none('لا توجد أخبار في هذا القسم حالياً.');
 const landLink = (cc, n) => `<a class="${n ? '' : 'zero'}" href="#/guide/${esc(cc)}">${flag(cc)}${esc(land(cc))}<span>${n || ''}</span></a>`;
 function found(all) {
   const q = norm(S.q).trim(); if (q.length < 2) return '';
@@ -577,13 +580,14 @@ $('.shade').addEventListener('click', () => menu(false));
 $('header nav').addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 function render(keep) {
-  const [, p = '', raw] = location.hash.split('/'), page = pages[p] ? p : '', arg = raw && decodeURIComponent(raw);
+  const [, p = '', raw] = location.hash.split('?')[0].split('/'), page = pages[p] ? p : '', arg = raw && decodeURIComponent(raw);
   // لا نعيد رسم الصفحات الثابتة أثناء التحديث الآلي حتى لا يفقد الزائر مكانه
   if (keep && (document.activeElement?.classList.contains('find') || !['', 'matches', 'guide'].includes(page))) return;
   const form = keep ? main.querySelector('form.contact') : null;
   const pos = keep ? [...main.querySelectorAll('.track')].map(t => [t.id, t.scrollLeft]) : [];
   main.innerHTML = crumbs(page, arg) + pages[page](arg);
   if (form) { const f = main.querySelector('form.contact'); if (f) f.replaceWith(form); }
+  mount(S.vote);
   pos.forEach(([id, x]) => { const t = document.getElementById(id); if (t) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; } });
   menu(false);
   const at = { story: 'news', league: 'leagues', match: 'matches', passion: 'fans' }[page] || page;
@@ -598,7 +602,8 @@ function render(keep) {
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
   if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'img/icon-512.png'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
-addEventListener('hashchange', () => { S.shown = 30; S.cat = 'all'; S.jump = null; render(); if (!/^#\/matches\/\d/.test(location.hash)) scrollTo(0, 0); });
+let path = location.hash.split('?')[0];
+addEventListener('hashchange', () => { const next = location.hash.split('?')[0]; if (next !== path) { S.cat = 'all'; S.jump = null; path = next; } render(); if (!/^#\/matches\/\d/.test(location.hash)) scrollTo(0, 0); });
 // ---------- الكاروسيل ----------
 let rest = 0; // بعد أي لمسة من الزائر نتوقف عن التمرير الآلي 20 ثانية
 function step(id, d) {
@@ -614,6 +619,7 @@ for (const ev of ['touchstart', 'wheel', 'pointerdown']) main.addEventListener(e
 main.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (id) S.open[e.target.open ? 'add' : 'delete'](id); }, true);
 main.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.form) return; // أزرار النماذج لا تعيد رسم الصفحة
   if (b.dataset.yt) return playYt(b);
   if ('next' in b.dataset) { S.at++; return render(); }
   if (b.dataset.q != null) { S.quiz[b.dataset.q] = +b.dataset.a; const y = scrollY; render(); return scrollTo(0, y); }
@@ -622,7 +628,7 @@ main.addEventListener('click', e => {
   if (b.dataset.vote) { const k = b.dataset.kind; localStorage.setItem(`vote-${weekKey(0)}-${k}`, b.dataset.vote); loadVotes(`?week=${weekKey(0)}&club=${encodeURIComponent(`${k}:${b.dataset.vote}`)}`); return render(); }
   if (b.dataset.car) return step(b.dataset.car, +b.dataset.step);
   if (b.dataset.day) { S.day = b.dataset.day; S.jump = location.hash.split('/')[2]; }
-  if (b.dataset.cat) { S.cat = b.dataset.cat; S.shown = 30; }
+  if (b.dataset.cat) { S.cat = b.dataset.cat; history.replaceState(null, '', location.hash.split('?')[0]); }
   if (b.dataset.cont) S.cont = b.dataset.cont;
   if ('more' in b.dataset) S.shown += 30;
   const sel = ['day', 'cat', 'cont'].find(k => b.dataset[k]); render(); if (sel) main.querySelector(`[data-${sel}="${b.dataset[sel]}"]`)?.focus();

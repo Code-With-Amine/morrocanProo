@@ -3,6 +3,7 @@ import { TACTICS, ACADEMY, LAWS, FACTS } from './library.js';
 import { WARMUP, TOPICS, JOKES } from './library-more.js';
 import { CLUBS } from './clubs.js';
 import { videos, clip } from './video.js';
+import { paged, commentsBox, talentForm, fanForm } from './community.js';
 import { gameHtml } from './games.js';
 import { NATS, NAT } from './nats.js';
 
@@ -62,7 +63,7 @@ export function transfersPage(arg, x) {
   const moves = who === 'arab' && !rumours ? x.S.transfers : [];
   return head(`انتقالات ${who === 'arab' ? 'اللاعبين العرب' : 'اللاعبين العالميين'}`)
     + tabs(`#/transfers/${who}~`, [['done', 'الصفقات'], ['rumours', 'الشائعات']], sec)
-    + (list.length ? `<ul class="deals">${list.map(card).join('')}</ul>` : x.none(rumours ? 'لا توجد شائعات منشورة حالياً.' : 'لا توجد صفقات مؤكدة منشورة بعد. يفتح سوق الشتاء في يناير.'))
+    + (list.length ? paged(list, 12, part => `<ul class="deals">${part.map(card).join('')}</ul>`) : x.none(rumours ? 'لا توجد شائعات منشورة حالياً.' : 'لا توجد صفقات مؤكدة منشورة بعد. يفتح سوق الشتاء في يناير.'))
     + (moves.length ? `<h2>تغييرات الأندية في قوائم ESPN</h2><ol class="rows">${moves.map(t => `<li>${x.flag(t.nat)}<span class="who"><b><bdi>${x.esc(t.ar || t.name)}</bdi></b><small><bdi>${x.esc(t.from)}</bdi> ← <bdi>${x.esc(t.to)}</bdi></small></span><span class="end"><small>${x.DS.format(new Date(t.date))}</small></span></li>`).join('')}</ol>` : '');
 }
 
@@ -70,7 +71,7 @@ export function transfersPage(arg, x) {
 export const VOTE_CATS = [['travel', 'التنقل'], ['tifo', 'التيفو'], ['song', 'الأغنية']];
 export function fansPage(arg, x) {
   const [sec = '', sub = ''] = String(arg || '').split('~');
-  if (!sec) return head('جماهير وشغف', 'من المدرجات العربية والعالمية.') + tiles([['#/fans/vote', '🗳️', 'أحسن جمهور في الأسبوع', 'تنقل، تيفو، أغنية'], ['#/fans/songs', '🎵', 'مكتبة أغاني الفرق', 'أغانٍ وألبومات'], ['#/fans/travel', '🚌', 'تنقلات الجماهير'], ['#/fans/tifo', '🎉', 'التيفو والاحتفالات']]);
+  if (!sec) return head('جماهير وشغف', 'من المدرجات العربية والعالمية.') + tiles([['#/fans/vote', '🗳️', 'أحسن جمهور في الأسبوع', 'تنقل، تيفو، أغنية'], ['#/fans/songs', '🎵', 'مكتبة أغاني الفرق', 'أغانٍ وألبومات'], ['#/fans/travel', '🚌', 'تنقلات الجماهير'], ['#/fans/tifo', '🎉', 'التيفو والاحتفالات']]) + fanForm();
   if (sec === 'songs') {
     const club = CLUBS.flatMap(c => c[1]).find(c => c[0] === sub);
     if (club) return head(x.esc(club[0])) + (videos(x.S.videos[`song-${club[0]}`], club[1], club[0]) || x.none('لم تُضف فيديوهات هذا الفريق بعد.'));
@@ -78,15 +79,15 @@ export function fansPage(arg, x) {
   }
   if (sec === 'vote') return x.voteHtml(VOTE_CATS.find(c => c[0] === sub)?.[0] || 'travel', head, tabs);
   const posts = [...x.S.passion, ...x.S.fans, ...x.S.wfans], travel = sec === 'travel';
-  const re = /تنقل|رحلة|سفر/, list = posts.filter(n => re.test(`${n.title} ${n.text}`) === travel);
-  return head(travel ? 'تنقلات الجماهير' : 'التيفو والاحتفالات') + (list.length ? `<div class="shelf">${list.map(x.feature).join('')}</div>` : x.none('لم تُنشر مواد هنا بعد.'));
+  const re = /تنقل|رحلة|سفر/, list = posts.filter(n => (n.kind ? n.kind === 'travel' : re.test(`${n.title} ${n.text}`)) === travel);
+  return head(travel ? 'تنقلات الجماهير' : 'التيفو والاحتفالات') + (list.length ? paged(list, 12, part => `<div class="shelf">${part.map(x.feature).join('')}</div>`) : x.none('لم تُنشر مواد هنا بعد.')) + fanForm();
 }
 
 // ---------- التكتيك ----------
 export function tacticsPage(arg, x) {
   if (!arg) return head('تكتيك', 'دروس تكتيكية وأخبار التدريب.') + tiles([...TACTICS.map(([k, t]) => [`#/tactics/${k}`, '📋', t]), ['#/tactics/coaches', '🧑‍🏫', 'أخبار المدربين'], ['#/tactics/academies', '🏫', 'مدارس التدريب والأكاديميات']]);
   const t = TACTICS.find(t => t[0] === arg);
-  if (t) return head(t[1]) + `<article class="lesson"><ul>${t[2].map(p => `<li>${p}</li>`).join('')}</ul></article>${videos(x.S.videos[`tactic-${t[0]}`])}`;
+  if (t) return head(t[1]) + `<article class="lesson"><ul>${t[2].map(p => `<li>${p}</li>`).join('')}</ul></article>${videos(x.S.videos[`tactic-${t[0]}`])}${commentsBox(`tactic:${t[0]}`)}`;
   const academy = arg === 'academies', re = academy ? /أكاديمي|مدرسة التدريب|دبلوم|رخصة التدريب|دورة تدريبية/ : /مدرب|المدير الفني|الناخب الوطني/;
   const news = [...new Map([...x.S.tactics, ...x.S.all.filter(n => re.test(`${n.title} ${n.text}`))].filter(n => !academy || re.test(`${n.title} ${n.text}`)).map(n => [n.id, n])).values()].sort((a, b) => b.date.localeCompare(a.date));
   return head(academy ? 'مدارس التدريب والأكاديميات' : 'أخبار المدربين') + (academy ? `<article class="lesson"><p>يمر المدرب عادة برخص متدرجة يمنحها الاتحاد القاري عبر الاتحاد الوطني: C ثم B ثم A ثم Pro. اسأل اتحاد بلدك عن مواعيد الدورات وشروطها.</p></article>` : '')
@@ -101,7 +102,7 @@ export function learnPage(arg, x) {
   if (arg === 'laws') return head('قانون اللعبة', 'مواد القانون السبع عشرة كما يصدرها مجلس IFAB.') + `<ol class="laws">${LAWS.map(l => `<li>${l}</li>`).join('')}</ol>${x.lessons}`;
   if (arg === 'warmup') return head('التسخينات', 'حصة من نحو 20 دقيقة تقلل خطر الإصابة.') + sections(WARMUP);
   const topic = TOPICS.find(t => t[0] === arg);
-  if (topic) return head(topic[2]) + `<div class="lessons">${topic[3].map(([t, p]) => `<section><h2>${t}</h2><p>${p}</p></section>`).join('')}</div>`;
+  if (topic) return head(topic[2]) + `<div class="lessons">${topic[3].map(([t, p]) => `<section><h2>${t}</h2><p>${p}</p></section>`).join('')}</div>${commentsBox(`learn:${arg}`)}`;
   const level = ACADEMY.find(a => a[0] === arg); if (!level) return learnPage('', x);
   return head(level[1], level[2]) + sections(level[3], true);
 }
@@ -120,7 +121,7 @@ export function bank(S, ar = v => v) {
 }
 export function funPage(arg, x) {
   if (!arg) return head('تسلية وترفيه') + tiles([['#/fun/quiz', '🏆', 'بطل المحترفين', 'عشرون سؤالاً'], ['#/fun/jokes', '😄', 'نكت رياضية'], ['#/fun/penalty', '🎯', 'ضربات الجزاء'], ['#/fun/keeper', '🧤', 'تصديات الحارس']]);
-  if (arg === 'jokes') return head('نكت رياضية', 'اضغط على البطاقة لترى الخاتمة.') + `<div class="jokes">${JOKES.map(([q, a], i) => `<details data-id="joke-${i}" ${x.S.open.has(`joke-${i}`) ? 'open' : ''}><summary><span>${['😂', '🤣', '😅', '😆'][i % 4]}</span>${q}</summary><p>${a}</p></details>`).join('')}</div>`;
+  if (arg === 'jokes') return head('نكت رياضية', 'اضغط على البطاقة لترى الخاتمة.') + paged(JOKES, 10, (part, from) => `<div class="jokes">${part.map(([q, a], k) => { const i = from + k; return `<details data-id="joke-${i}" ${x.S.open.has(`joke-${i}`) ? 'open' : ''}><summary><span>${['😂', '🤣', '😅', '😆'][i % 4]}</span>${q}</summary><p>${a}</p></details>`; }).join('')}</div>`);
   if (arg === 'penalty') return head('ضربات الجزاء', 'اضغط على الزاوية التي تريد التسديد نحوها.') + gameHtml('pk');
   if (arg === 'keeper') return head('تصديات الحارس', 'بعد التسديدة اضغط بسرعة على مكان الكرة.') + gameHtml('gk');
   const S = x.S;

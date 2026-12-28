@@ -1,5 +1,6 @@
 // بلوك الملاعب: عالمية حسب القارة والدولة، وعربية حسب الدولة (البيانات من ويكي بيانات والصور من ويكيميديا كومنز)
 import { NATS, NAT } from './nats.js';
+import { paged } from './community.js';
 const CONT = [['europe', 'أوروبا', '🇪🇺'], ['america', 'الأمريكتان', '🌎'], ['asia', 'آسيا', '🌏'], ['africa', 'أفريقيا', '🌍']];
 let data = null, loading = false;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,7 +25,7 @@ export function stadiumsPage(arg, x) {
     const rows = [['الدولة', s.land], ['المدينة', s.city], ['سنة التأسيس', s.year], ['السعة', s.cap && `${num(s.cap)} متفرج`], ['المساحة', s.area && `${num(Math.round(s.area))} متر مربع`], ['يستضيف', s.team]].filter(r => r[1]);
     return `<article class="stadium"><img src="${esc(photo(s, 1280))}" alt="${esc(s.name)}" data-l="🏟️"><h1>${esc(s.name)}</h1><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="note">المعلومات من ويكي بيانات، والصورة من ويكيميديا كومنز برخصة حرة.</p></article>`;
   }
-  const grid = l => l.length ? `<div class="stads">${l.map(card).join('')}</div>` : x.none('لا توجد ملاعب موثقة بصورة لهذه الدولة بعد.');
+  const grid = l => l.length ? paged(l, 24, part => `<div class="stads">${part.map(card).join('')}</div>`) : x.none('لا توجد ملاعب موثقة بصورة لهذه الدولة بعد.');
   if (a === 'arab') return head('ملاعب عربية') + `<div class="flaggrid">${NATS.map(([cc, land]) => `<a href="#/stadiums/a~${cc}">${x.flag(cc)}<span>${land} (${data.filter(s => s.cc === cc).length})</span></a>`).join('')}</div>`;
   if (a === 'a') return head(`ملاعب ${esc(NAT[b]?.land || '')}`) + grid(data.filter(s => s.cc === b));
   const cont = CONT.find(k => k[0] === b) || CONT[0], inCont = data.filter(s => !s.arab && s.cont === cont[0]);
