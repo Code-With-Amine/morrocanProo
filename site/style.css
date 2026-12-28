@@ -259,3 +259,48 @@ header nav a[aria-current]{border-inline-start-color:var(--orchid)!important;bac
 .tvlist .c .tiles .tile{display:flex!important;flex-direction:column;justify-content:center;align-items:center;width:70px!important;height:46px;gap:2px!important}
 .tvlist .c .tile img{width:52px!important;height:18px!important}.tvlist .c .tile span{font-size:.6rem!important;max-width:64px!important;text-overflow:ellipsis;direction:ltr}
 .item{min-height:150px}
+
+/* شبكة موحدة: نفس المسافة ونفس حجم الخانات */
+.logos,.logos.mini,.flaggrid,.poll,.squad,.blocks,.pair,.lands,.shelf{gap:8px!important}
+.logos,.flaggrid,.squad{grid-auto-rows:1fr}
+.logos.mini{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.pair{display:grid!important;grid-template-columns:1fr 1fr;grid-auto-rows:1fr}.pair a{min-width:0!important;align-content:center}
+.tabs.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow:visible}.tabs.five a{padding:8px 2px;text-align:center;white-space:nowrap;font-size:clamp(.66rem,2.9vw,.95rem)}
+.tabs.even{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;overflow:visible}.tabs.even>*{text-align:center;padding:8px 4px!important;font-size:clamp(.76rem,3.2vw,1rem);white-space:nowrap}
+.blocks{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 0 16px}.blocks a{display:grid;justify-items:center;align-content:center;gap:6px;text-align:center;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 6px;font-size:.85rem;line-height:1.5}.blocks span{font-size:1.7rem}.blocks a[aria-current]{border-color:var(--violet);background:var(--mist)}
+/* قائمة المباريات */
+#results{scroll-margin-top:76px}
+.comp{margin:0 0 14px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.comp h3{margin:0;padding:8px 12px;background:var(--mist);font-size:.95rem}.comp h3 img{width:22px;height:22px}
+.mlist{list-style:none;margin:0;padding:0}.mlist>li{padding:10px 8px;border-top:1px solid var(--line);background:#fff}.mlist>li:first-child{border-top:0}.mlist>li.on{background:#fff3f7}
+.group-title+.mlist{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.mlist .line{display:grid;grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr);align-items:center;gap:6px;color:inherit}
+.mlist .side{display:grid;justify-items:center;gap:5px;text-align:center;min-width:0}.mlist .side img{width:34px;height:34px;object-fit:contain}
+.mlist .side bdi{font-weight:700;font-size:.85rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em;overflow-wrap:anywhere}
+.mlist .mid{display:grid;justify-items:center;gap:2px}.mlist .mid strong{font:800 1.15rem var(--disp);background:var(--night);color:#fff;border-radius:8px;padding:2px 8px;white-space:nowrap}.mlist .mid small{font-size:.74rem;color:var(--soft)}
+.chs{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:.76rem;color:var(--soft)}.chs bdi{display:inline-flex;align-items:center;gap:4px}.chs .chlogo{width:30px;height:14px;font-size:.6rem}.chs span:last-child{color:var(--violet);font-weight:700;white-space:nowrap}
+.chlogo{object-fit:contain;flex:none}.chlogo.no{display:inline-grid;place-items:center;background:var(--violet);color:#fff;border-radius:5px;font-weight:800}
+.tiles.chan{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}@media(max-width:560px){.tiles.chan{grid-template-columns:1fr}}
+.tiles.chan .tile{display:flex;align-items:center;justify-content:flex-start;gap:10px;max-width:none;text-align:start;padding:8px 10px}.tiles.chan .chlogo{width:56px;height:24px}
+.evs summary{text-align:center;margin-top:6px;font-size:.8rem}.evs>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}.evs ul{list-style:none;margin:6px 0 0;padding:0;font-size:.78rem}.evs li{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ev{display:inline-block;width:9px;height:12px;border-radius:2px}.ev.ball{width:10px;height:10px;border-radius:50%;background:var(--night)}.ev.yellow{background:#f5c400}.ev.red{background:#d7263d}
+.ball.ev{line-height:0}
+/* بطاقة اللاعب */
+.squad{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))!important}
+.pcard{position:relative;display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;background:linear-gradient(var(--night) 0 74px,#fff 74px);border:1px solid var(--line);border-radius:16px;padding:14px 8px 10px;min-width:0}
+.pcard .photo{width:96px;height:96px;border-radius:50%;border:3px solid #fff;object-position:50% 10%}.pcard .badge{position:absolute;top:10px;inset-inline-start:10px;width:28px;height:28px;object-fit:contain;background:#fff;border-radius:50%;padding:3px}.pcard .flag{position:absolute;top:12px;inset-inline-end:10px;width:26px;height:18px;object-fit:cover}
+.pcard b{font:700 .95rem/1.4 var(--disp)}.pcard small{color:var(--soft)}.pcard .meta{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}.pcard .meta i{font-style:normal;font-size:.7rem;background:var(--mist);border-radius:6px;padding:0 6px}
+.pcard dl{display:grid;grid-template-columns:repeat(3,1fr);width:100%;margin:auto 0 0;border-top:1px solid var(--line);padding-top:6px}.pcard dt{font-size:.68rem;color:var(--soft);white-space:nowrap}.pcard dd{margin:0;font-weight:800;color:var(--violet)}
+/* الرجوع */
+.backbar{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));inset-inline-end:14px;z-index:12;display:flex;background:var(--night);border-radius:999px;box-shadow:0 6px 20px #0004;overflow:hidden}.backbar[hidden]{display:none}
+.backbar button{border:0;background:none;color:#fff;cursor:pointer;font:700 .95rem var(--body);padding:10px 16px}.backbar .hide-back{border-inline-start:1px solid #fff3;padding-inline:12px;opacity:.75}
+.foot{padding-bottom:70px}
+.lessons,.quiz{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}.lessons section,.quiz section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px}.lessons h2{font-size:1.05rem;margin:0 0 6px}.lessons ul{margin:0;padding-inline-start:18px}.quiz h3{font-size:.95rem;margin:0 0 8px}.quiz section>div{display:grid;gap:6px}
+.quiz button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;cursor:pointer;color:inherit;font:500 .95rem var(--body)}.quiz button.right{background:#dff5e8;border-color:#1f9d5c}.quiz button.wrong{background:#fde4e8;border-color:#d7263d}
+.winners.one{grid-template-columns:1fr}
+/* صف المباراة أفقي: الاسم ثم الشعار ثم النتيجة */
+.mlist .line{grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr)}
+.mlist .side{display:flex;flex-direction:row-reverse;align-items:center;gap:7px;justify-content:flex-start;text-align:start}
+.mlist .side:last-child{flex-direction:row;text-align:start}
+.mlist .side img{width:28px;height:28px;flex:none}
+.mlist .side bdi{min-height:0;min-width:0;overflow-wrap:break-word}
+.tabs.flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));grid-auto-rows:1fr;gap:8px;overflow:visible}.tabs.flags a{display:grid;justify-items:center;align-content:center;gap:4px;text-align:center}

@@ -170,6 +170,8 @@ async function leagueIds(meta) {
   });
   return meta.ids;
 }
+// رقم المسابقة ← [الرمز، الاسم] ليعرض الموقع كل مباريات اليوم مرتبة حسب المسابقة
+const slugNames = ids => Object.fromEntries(Object.entries(ids || {}).map(([id, s]) => [id, [s, LEAGUES.find(l => l.slug === s)?.name || CUPS[s] || '']]));
 // لوغو كل بطولة من ESPN: يُجلب مرة واحدة
 async function leagueLogos(logos) {
   await pool([...new Set([...LEAGUES.map(l => l.slug).filter(Boolean), ...Object.keys(CUPS), ...Object.values(LGS).flatMap(l => [l[1], l[2]?.[0]]), ...COMPS.flatMap(c => c[3].map(x => x[0]))])].filter(s => s && !(s in logos)), 8, async slug => {
@@ -283,8 +285,13 @@ const meta = await load('meta.json', {});
 let store = await load('players.json', { players: [] });
 let arabStore = await load('arabs.json', { players: [] });
 const today = now.toISOString().slice(0, 10);
+let transfers = (await load('transfers.json', { list: [] })).list;
 if (FORCE || !store.players.length || !arabStore.players.length || (meta.fullDay !== today && now.getUTCHours() >= 5)) {
   const r = await crawlPlayers(store.players, arabStore.players);
+  const was = new Map([...store.players, ...arabStore.players].filter(p => p.src === 'espn').map(p => [p.id, p]));
+  const moved = [...r.players, ...r.arabs].filter(p => p.src === 'espn' && was.has(p.id) && was.get(p.id).teamId !== p.teamId)
+    .map(p => ({ id: p.id, name: p.name, nat: p.nat || 'ma', from: was.get(p.id).team, to: p.team, logo: p.logo, date: now.toISOString() }));
+  transfers = [...moved, ...transfers.filter(t => !moved.some(m => m.id === t.id))].slice(0, 200);
   try { await save('talents.json', { updated: now.toISOString(), players: await youngTalents() }); } catch (e) { problems.push(`talents: ${e.message}`); }
   if (r.covered && r.arabs.length) { arabStore = { updated: now.toISOString(), players: r.arabs }; }
   if (r.players.length) { store = { updated: now.toISOString(), players: r.players }; if (r.covered) meta.fullDay = today; }
@@ -327,6 +334,8 @@ for (const a of edited) if (!a.img && !a.pic && photos[a.person]) a.pic = { f: p
 const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...edited].sort((a, b) => b.date.localeCompare(a.date));
 await save('players.json', store);
 await save('arabs.json', arabStore);
+for (const t of transfers) t.ar = ar(t.name);
+await save('transfers.json', { list: transfers });
 // ترتيب الدوريات العربية كل 6 ساعات، وقيم اللاعبين مرة في الأسبوع
 const stale = (k, hours) => FORCE || !meta[k] || +now - new Date(meta[k]) > hours * 36e5;
 if (stale('arabAt', 6)) { const arab = await arabLeagues({ now, old: await load('arab.json', {}), problems }); if (Object.keys(arab).length) { await save('arab.json', arab); meta.arabAt = now.toISOString(); } }
@@ -343,6 +352,7 @@ if (stale('marketAt', 168)) {
 await save('matches.json', { updated: now.toISOString(), events: matches.filter(m => m.players.length || m.national || m.tv) });
 await save('articles.json', { updated: now.toISOString(), list });
 await save('names.json', names);
+await save('slugs.json', slugNames(meta.ids));
 await save('logos.json', logos);
 await save('photos.json', photos);
 await save('countries.json', COUNTRIES.map(([cc, cont, ...ls]) => ({ cc, cont, leagues: ls.map(([name, slug]) => ({ name, slug })) })));

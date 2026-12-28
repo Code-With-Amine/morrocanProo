@@ -21,10 +21,10 @@ function gate() {
 <label>كلمة المرور<input type="password" name="password" required autocomplete="current-password" dir="ltr"></label><button class="go" ${API ? '' : 'disabled'}>دخول</button></form>
 ${API ? '' : '<p class="note">الدخول غير مفعّل بعد: يجب نشر سكريبت Google Sheet ووضع رابطه في api.json.</p>'}`;
 }
-function panel(news) {
+function panel(news, messages = []) {
   app.innerHTML = `<p><button class="btn" data-out>خروج</button></p>
 <form class="draft post"><h2>منشور جديد</h2>
-<label>القسم<select name="section">${options(SECTIONS, 'ma')}</select></label>
+<label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>
 <label>العنوان<input type="text" name="title" required maxlength="200"></label><label>النص<textarea name="text" required></textarea></label>
 <label>النوع<select name="cat">${options(CAT, 'general')}</select></label>
 <label>الجنسية (لأخبار المحترفين والمواهب)<select name="nat"><option value="">بدون</option>${options(Object.fromEntries(NATS.map(n => [n[0], n[1]])))}</select></label>
@@ -37,11 +37,12 @@ function panel(news) {
 <div class="row"><button class="go">نشر</button></div></form>
 <form class="draft value"><h2>تحديث قيمة لاعب في البورصة</h2><label>اسم اللاعب بالإنجليزية كما في Transfermarkt<input type="text" name="player" required dir="ltr"></label>
 <label>القيمة باليورو<input type="number" name="value" required min="1000" step="1000" dir="ltr"></label><div class="row"><button class="go">حفظ</button></div></form>
+<h2>رسائل الزوار (${messages.length})</h2>${messages.map(m => `<div class="draft"><b>${esc(m.name)}</b><small>${esc(m.reply)}</small><p>${esc(m.message)}</p></div>`).join('') || '<p class="empty">لا توجد رسائل.</p>'}
 <h2>منشوراتي (${news.length})</h2>${news.map(n => `<form class="draft"><b>${esc(n.title)}</b><small>${esc(SECTIONS[n.section] || n.section)}</small><div class="row"><button class="no-go" type="button" data-del="${esc(n.id)}">حذف</button></div></form>`).join('') || '<p class="empty">لم تنشر شيئاً بعد.</p>'}`;
 }
 async function run(button, body, done) {
   if (button) button.disabled = true;
-  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); panel(r.news); say(done); scrollTo(0, 0); }
+  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); panel(r.news, r.messages); say(done); scrollTo(0, 0); }
   catch (e) {
     say(e instanceof TypeError || e instanceof SyntaxError ? 'تعذر الاتصال بالخادم. تأكد من رابط Web app.' : e.message);
     if (button) button.disabled = false; else { who = null; gate(); }

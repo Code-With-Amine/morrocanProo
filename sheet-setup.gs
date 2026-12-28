@@ -13,6 +13,7 @@ function setup() {
   news.getRange(1, 1, news.getMaxRows(), NEWS.length).setNumberFormat('@');
   tab_('Values', ['player', 'value']);
   tab_('Votes', ['week', 'club']);
+  tab_('Messages', ['date', 'name', 'reply', 'message']);
 }
 
 function tab_(name, head) {
@@ -56,6 +57,13 @@ function hash_(s) {
 function doPost(e) {
   let q;
   try { q = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'طلب غير صالح' }); }
+  if (q.action === 'contact') {
+    if (!q.name || !q.message) return json_({ ok: false });
+    const lock = LockService.getScriptLock(); lock.waitLock(5000);
+    tab_('Messages', ['date', 'name', 'reply', 'message']).appendRow([new Date().toISOString(), safe_(q.name), safe_(q.reply), safe_(q.message)]);
+    lock.releaseLock();
+    return json_({ ok: true });
+  }
   if (String(q.email).trim().toLowerCase() !== ADMIN_EMAIL || hash_(SALT + q.password) !== PASSWORD_HASH) {
     Utilities.sleep(1500);
     return json_({ ok: false, error: 'البريد أو كلمة المرور غير صحيحة' });
@@ -79,6 +87,6 @@ function doPost(e) {
       if (i > 0) sheet.getRange(i + 1, 2).setValue(v); else sheet.appendRow([safe_(q.player), v]);
     }
     SpreadsheetApp.flush();
-    return json_({ ok: true, news: rows_('News', NEWS).filter(r => r.title).slice(-60).reverse() });
+    return json_({ ok: true, news: rows_('News', NEWS).filter(r => r.title).slice(-60).reverse(), messages: rows_('Messages', ['date', 'name', 'reply', 'message']).slice(-30).reverse() });
   } finally { lock.releaseLock(); }
 }

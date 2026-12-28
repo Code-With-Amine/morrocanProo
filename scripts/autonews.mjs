@@ -96,6 +96,21 @@ function arabTables(arab, now) {
   });
 }
 
+const NATIONAL = { eng: ['ENG', 'إنجلترا'], esp: ['ESP', 'إسبانيا'], ita: ['ITA', 'إيطاليا'], ger: ['GER', 'ألمانيا'], fra: ['FRA', 'فرنسا'], ned: ['NED', 'هولندا'], bel: ['BEL', 'بلجيكا'], por: ['POR', 'البرتغال'], tur: ['TUR', 'تركيا'],
+  ma: ['MAR', 'المغرب'], eg: ['EGY', 'مصر'], sa: ['KSA', 'السعودية'], qa: ['QAT', 'قطر'], ae: ['UAE', 'الإمارات'], tn: ['TUN', 'تونس'], dz: ['ALG', 'الجزائر'], iq: ['IRQ', 'العراق'], jo: ['JOR', 'الأردن'], ly: ['LBY', 'ليبيا'], sd: ['SDN', 'السودان'], ye: ['YEM', 'اليمن'], sy: ['SYR', 'سوريا'], lb: ['LBN', 'لبنان'], ps: ['PLE', 'فلسطين'], kw: ['KUW', 'الكويت'], bh: ['BHR', 'البحرين'], om: ['OMA', 'عمان'], mr: ['MTN', 'موريتانيا'] };
+async function nationalNews(get, now, old, problems) {
+  try {
+    const list = (await get('https://api.fifa.com/api/v3/fifarankings/rankings/live?gender=1&sportType=0')).Results || [];
+    return Object.entries(NATIONAL).flatMap(([key, [code, land]]) => {
+      const x = list.find(r => r.IdCountry === code); if (!x) return [];
+      const move = x.PrevRank - x.Rank, pts = Math.round(x.DecimalTotalPoints ?? x.TotalPoints);
+      const title = `منتخب ${land} في المركز ${x.Rank} عالمياً في ترتيب الفيفا`;
+      const prev = old.find(n => n.id === `a-nat-${key}`);
+      return [{ id: `a-nat-${key}`, section: 'league', league: key, team: true, cat: 'general', auto: true, date: prev?.title === title ? prev.date : now.toISOString(), title,
+        text: `يحتل منتخب ${land} المركز ${x.Rank} في الترتيب العالمي للرجال برصيد ${pts} نقطة${move > 0 ? `، متقدماً ${move} مراكز` : move < 0 ? `، متراجعاً ${-move} مراكز` : '، دون تغيير في المركز'}.`, sources: [{ name: 'فيفا' }] }];
+    });
+  } catch (e) { problems.push(`fifa: ${e.message}`); return old.filter(n => n.team && n.auto); }
+}
 export async function autoNews({ get, api, now, matches, arab, old, problems }) {
   const fresh = [...moroccan(matches), ...arabTables(arab, now)];
   try { fresh.push(...await leagues({ get, api, now })); } catch (e) { problems.push(`autonews: ${e.message}`); }
@@ -104,5 +119,5 @@ export async function autoNews({ get, api, now, matches, arab, old, problems }) 
     const prev = all.get(n.id), table = n.id.startsWith('a-tbl-'); // لا يتجدد تاريخ خبر الصدارة إلا إذا تغير
     all.set(n.id, { ...prev, ...n, date: table && prev?.title === n.title ? prev.date : n.date, auto: true, sources: n.id.startsWith('a-tbl-') && !n.logo.includes('espncdn') ? [{ name: 'ويكيبيديا' }] : src });
   }
-  return [...all.values()];
+  return [...[...all.values()], ...await nationalNews(get, now, old, problems)];
 }
