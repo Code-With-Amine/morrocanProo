@@ -22,15 +22,18 @@ function gate() {
 ${API ? '' : '<p class="note">الدخول غير مفعّل بعد: يجب نشر سكريبت Google Sheet ووضع رابطه في api.json.</p>'}`;
 }
 const span = s => s >= 3600 ? `${Math.floor(s / 3600)} س ${Math.floor(s % 3600 / 60)} د` : s >= 60 ? `${Math.floor(s / 60)} د ${s % 60} ث` : `${s} ث`;
+const mins = s => s >= 60 ? `${Math.floor(s / 60)} د ${s % 60} ث` : `${s} ث`;
+const visitTable = v => v?.length ? `<h2>الزيارات الأخيرة</h2><div class="tablewrap"><table class="visits"><thead><tr><th>اليوم</th><th>الزائر</th><th>مدة البقاء</th></tr></thead><tbody>${v.map(x => `<tr><td>${esc(x.day)}</td><td>${x.name ? esc(x.name) : `<small>زائر بلا اسم (${esc(x.visitor)})</small>`}</td><td>${mins(x.seconds)}</td></tr>`).join('')}</tbody></table></div>` : '';
 const dashboard = s => s ? `<h2>الزوار</h2><div class="stats">${[['today', 'اليوم'], ['week', 'آخر 7 أيام'], ['month', 'آخر 30 يوماً'], ['all', 'منذ البداية']].map(([k, t]) => `<section><h3>${t}</h3><strong>${s[k].visitors}</strong><small>زائر</small><dl><div><dt>الزيارات</dt><dd>${s[k].visits}</dd></div><div><dt>متوسط المدة</dt><dd>${span(s[k].average)}</dd></div><div><dt>مجموع الوقت</dt><dd>${span(s[k].total)}</dd></div></dl></section>`).join('')}</div>` : '';
 const KIND = { talent: 'لاعب موهوب', fan: 'مشاركة جماهير' };
 const item = (x, buttons) => `<div class="draft"><b>${esc(x.player || x.title)}</b><small>${KIND[x.kind]} من ${esc(x.name)}${x.kind === 'talent' ? `، ${esc(x.age)} سنة، ${esc(x.club)}، ${esc(x.cc)}` : ''}</small><p>${esc(x.text)}</p>${/^[\w-]{11}$/.test(x.video) ? `<iframe class="vid" src="https://www.youtube-nocookie.com/embed/${x.video}" title="فيديو المشاركة" allowfullscreen></iframe>` : ''}<div class="row">${buttons}</div></div>`;
 const review = (pending = [], approved = [], comments = []) => `<h2>بانتظار المراجعة (${pending.length})</h2>${pending.map(x => item(x, `<button class="go" type="button" data-ok="${esc(x.id)}">قبول ونشر</button><button class="no-go" type="button" data-no="${esc(x.id)}">رفض</button>`)).join('') || '<p class="empty">لا توجد مساهمات جديدة.</p>'}
 <h2>مساهمات منشورة (${approved.length})</h2>${approved.map(x => item(x, `<button class="no-go" type="button" data-no="${esc(x.id)}">إزالة من الموقع</button>`)).join('') || '<p class="empty">لا شيء بعد.</p>'}
 <h2>آخر التعليقات (${comments.length})</h2>${comments.map(c => `<div class="draft"><b>${esc(c.name)}</b><small>${esc(c.article)}</small><p>${esc(c.text)}</p><div class="row"><button class="no-go" type="button" data-delc="${esc(c.id)}">حذف التعليق</button></div></div>`).join('') || '<p class="empty">لا توجد تعليقات.</p>'}`;
-function panel({ news, messages = [], stats, pending, approved, comments }) {
+function panel({ news, messages = [], stats, visits, pending, approved, comments }) {
   app.innerHTML = `<p><button class="btn" data-out>خروج</button></p>
 ${dashboard(stats)}
+${visitTable(visits)}
 ${review(pending, approved, comments)}
 <form class="draft post"><h2>منشور جديد</h2>
 <label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>

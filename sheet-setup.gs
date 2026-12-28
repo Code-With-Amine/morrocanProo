@@ -105,9 +105,15 @@ function review_(id, ok) {
   }
   sheet.getRange(i + 1, SUGGEST.indexOf('status') + 1).setValue(ok ? 'approved' : 'rejected');
 }
+// آخر الزيارات: اليوم، الاسم إن وُجد، ومدة البقاء بالثواني
+function visits_() {
+  const names = {};
+  rows_('Users', USERS).forEach(r => { names[r.visitor] = r.name; });
+  return rows_('Visits', VISITS).slice(-300).reverse().map(r => ({ day: r.day, name: names[r.visitor] || '', seconds: +r.seconds || 0, visitor: r.visitor.replace(/^u/, '').slice(0, 6) }));
+}
 const admin_ = () => ({
   ok: true, news: rows_('News', NEWS).filter(r => r.title).slice(-60).reverse(), messages: rows_('Messages', ['date', 'name', 'reply', 'message']).slice(-30).reverse(), stats: stats_(),
-  pending: rows_('Suggestions', SUGGEST).filter(r => r.status === 'pending').slice(-50).reverse(), approved: approved_(), comments: rows_('Comments', COMMENTS).slice(-50).reverse(),
+  visits: visits_(), pending: rows_('Suggestions', SUGGEST).filter(r => r.status === 'pending').slice(-50).reverse(), approved: approved_(), comments: rows_('Comments', COMMENTS).slice(-50).reverse(),
 });
 
 function tab_(name, head) {
