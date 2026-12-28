@@ -31,11 +31,8 @@ const review = (pending = [], approved = [], comments = []) => `<h2>بانتظا
 <h2>مساهمات منشورة (${approved.length})</h2>${approved.map(x => item(x, `<button class="no-go" type="button" data-no="${esc(x.id)}">إزالة من الموقع</button>`)).join('') || '<p class="empty">لا شيء بعد.</p>'}
 <h2>آخر التعليقات (${comments.length})</h2>${comments.map(c => `<div class="draft"><b>${esc(c.name)}</b><small>${esc(c.article)}</small><p>${esc(c.text)}</p><div class="row"><button class="no-go" type="button" data-delc="${esc(c.id)}">حذف التعليق</button></div></div>`).join('') || '<p class="empty">لا توجد تعليقات.</p>'}`;
 function panel({ news, messages = [], stats, visits, pending, approved, comments }) {
-  app.innerHTML = `<p><button class="btn" data-out>خروج</button></p>
-${dashboard(stats)}
-${visitTable(visits)}
-${review(pending, approved, comments)}
-<form class="draft post"><h2>منشور جديد</h2>
+  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn ghost" href="#new">✍️ اكتب مقالة جديدة</a></p>
+<form class="draft post" id="new"><h2>منشور جديد</h2>
 <label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>
 <label>العنوان<input type="text" name="title" required maxlength="200"></label><label>النص<textarea name="text" required></textarea></label>
 <label>النوع<select name="cat">${options(CAT, 'general')}</select></label>
@@ -47,6 +44,9 @@ ${review(pending, approved, comments)}
 <p class="note">للمواهب: اختر قسم «موهبة»، واكتب اسم اللاعب في العنوان.</p>
 <label>العمر (للمواهب)<input type="number" name="age" min="8" max="16"></label><label>النادي (للمواهب)<input type="text" name="club" maxlength="60"></label>
 <div class="row"><button class="go">نشر</button></div></form>
+${dashboard(stats)}
+${visitTable(visits)}
+${review(pending, approved, comments)}
 <form class="draft value"><h2>تحديث قيمة لاعب في البورصة</h2><label>اسم اللاعب بالإنجليزية كما في Transfermarkt<input type="text" name="player" required dir="ltr"></label>
 <label>القيمة باليورو<input type="number" name="value" required min="1000" step="1000" dir="ltr"></label><div class="row"><button class="go">حفظ</button></div></form>
 <h2>رسائل الزوار (${messages.length})</h2>${messages.map(m => `<div class="draft"><b>${esc(m.name)}</b><small>${esc(m.reply)}</small><p>${esc(m.message)}</p></div>`).join('') || '<p class="empty">لا توجد رسائل.</p>'}
