@@ -27,7 +27,35 @@ function setup() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'archive').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('archive').timeBased().everyHours(1).create();
   MailApp.getRemainingDailyQuota(); // يطلب إذن البريد عند أول تشغيل
+  folder_(); // يطلب إذن Drive لحفظ صور المقالات
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'refreshSite').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('refreshSite').timeBased().everyMinutes(15).create();
   archive();
+}
+
+// يطلب من GitHub تحديث الموقع كل 15 دقيقة. المفتاح يوضع في Project Settings ← Script properties باسم GH_TOKEN
+function refreshSite() {
+  const token = PropertiesService.getScriptProperties().getProperty('GH_TOKEN');
+  if (!token) return;
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/Code-With-Amine/morrocanProo/actions/workflows/update.yml/dispatches', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token.trim(), Accept: 'application/vnd.github+json' },
+    payload: JSON.stringify({ ref: 'main', inputs: { full: 'false' } }),
+  });
+  if (r.getResponseCode() !== 204) console.log('GitHub ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
+}
+
+// صور المقالات المرفوعة من الهاتف تُحفظ في مجلد بـ Google Drive
+function folder_() {
+  const found = DriveApp.getFoldersByName('arabpros-photos');
+  return found.hasNext() ? found.next() : DriveApp.createFolder('arabpros-photos');
+}
+function savePhoto_(data) {
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/.exec(String(data));
+  if (!m || m[2].length > 4000000) throw new Error('صورة غير صالحة');
+  const file = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], 'photo-' + Date.now() + '.' + m[1]));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1600';
 }
 
 // ينسخ أخبار الموقع الجديدة إلى ورقة Archive كل ساعة
@@ -207,6 +235,7 @@ function doPost(e) {
     if (q.action === 'add') {
       const p = q.post || {};
       if (!p.title) return json_({ ok: false, error: 'العنوان مطلوب' });
+      if (p.file) { p.photo = savePhoto_(p.file); delete p.file; }
       const row = Object.assign({}, p, { id: Utilities.getUuid(), date: new Date().toISOString(), published: 'yes' });
       news.appendRow(NEWS.map(k => safe_(row[k])));
     } else if (q.action === 'del') {

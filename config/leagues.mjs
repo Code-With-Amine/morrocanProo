@@ -109,4 +109,7 @@ const P = { eng: 'uk-england-ex-premiership', esp: 'europe-spain-all-football', 
   arg: 'americas-argentina-superliga', afc: 'club-afc-all-football', caf: 'club-caf-all-football' };
 const Q = { 'eng.1': 'uk-england-premier-league', 'eng.fa': 'uk-cup-competitions-all', 'eng.league_cup': 'uk-cup-competitions-all', 'uefa.champions': 'club-uefa-champions-league', 'uefa.europa': 'club-uefa-europa-league',
   'uefa.europa.conf': 'club-uefa-europa-conference-league', 'fifa.friendly': 'international-friendly-matches', 'caf.nations': 'international-all-football', 'caf.nations_qual': 'international-all-football', 'ksa.1': 'club-asia-africa-all-football' };
+// صفحات LiveOnSat للدوريات العربية القادمة من TheSportsDB
+const ASIA_AFRICA = 'club-asia-africa-all-football';
+Object.assign(Q, Object.fromEntries(['eg', 'ae', 'qa', 'dz', 'tn', 'iq', 'jo', 'lb', 'kw', 'bh', 'ly', 'om', 'sy', 'sd'].map(k => [`tsdb.${k}`, ASIA_AFRICA])), { 'tsdb.ma': 'africa-morocco' });
 export const tvPage = slug => Q[slug] || P[slug.split('.')[0]];

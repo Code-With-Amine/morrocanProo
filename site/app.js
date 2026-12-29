@@ -53,10 +53,11 @@ async function pull() {
   }
   const hand2 = await read('talents-hand.json');
   Object.assign(TEAMS, await read('teams-ar.json'));
+  Object.assign(CLUBS_AR, await read('teams-arab.json'));
   S.videos = await read('videos.json');
   S.deals = { done: [], rumours: [], ...await read('transfers-hand.json') };
   if (!S.map) S.map = await fetch('map.json').then(r => r.json()).catch(() => null);
-  if (m) { S.tvAll = m.events.filter(x => x.tv?.length); S.matches = S.tvAll.filter(x => x.players.length || x.national); S.updated = m.updated; }
+  if (m) { S.tvAll = m.events; S.matches = S.tvAll.filter(x => x.players.length || x.national || /^tsdb\.(ma|eg)$/.test(x.slug)); S.updated = m.updated; }
   if (tl) S.talents = [...tl.players, ...hand2.players || []];
   if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; for (const k of ['passion', 'learn', 'fun']) S[k] = n.list.filter(a => a.section === k); S.wfans = n.list.filter(a => a.section === 'wfans'); S.talentPosts = [...n.list.filter(a => a.section === 'talent').map(a => ({ name: a.title, cc: a.nat || 'ma', age: a.age, club: a.club })), ...(own?.talents || []).map(t => ({ name: t.player, cc: t.cc, age: +t.age, club: t.club, pos: t.pos }))]; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => hand[p.name] && hand[p.name] !== p.value ? { ...p, value: hand[p.name], prev: p.value } : p).sort((a, b) => b.value - a.value) };
 }
@@ -64,7 +65,7 @@ async function pull() {
 // ---------- المباشر: يُسأل ESPN من المتصفح كل 30 ثانية ----------
 const soon = m => m.state !== 'post' && +new Date(m.date) < Date.now() + 10 * 6e4 && +new Date(m.date) > Date.now() - 5 * 36e5;
 async function live() {
-  const act = S.tvAll.filter(soon); if (!act.length || document.hidden) return;
+  const act = S.tvAll.filter(m => soon(m) && !m.id.startsWith('tsdb')); if (!act.length || document.hidden) return;
   await Promise.all([...new Set(act.map(m => m.day))].map(async day => {
     try {
       const j = await (await fetch(`${API}/all/scoreboard?dates=${day}&limit=900`)).json();
@@ -94,7 +95,7 @@ async function lineups() {
 const league = (slug, name) => `<span class="lgn">${S.logos[slug] ? `<img src="${url(S.logos[slug])}" alt="" loading="lazy">` : ''}<bdi>${esc(name)}</bdi></span>`;
 // أسماء الأندية الأجنبية بحروفها الأصلية، والعربية بالعربية
 const ARAB_CC = 'sa qa ae kw bh om iq jo lb eg dz tn ly sd ma'.split(' ');
-const teamName = (m, t) => /^(caf\.nations|fifa)/.test(m.slug) || m.national ? t.ar || teamAr(t.name) : teamAr(t.name);
+const teamName = (m, t) => m.slug?.startsWith('tsdb.') ? CLUBS_AR[m.slug.slice(5)]?.[t.name] || t.name : /^(caf\.nations|fifa)/.test(m.slug) || m.national ? t.ar || teamAr(t.name) : teamAr(t.name);
 const clubName = p => ARAB_CC.includes(p.cc) && p.teamAr ? p.teamAr : teamAr(p.team);
 const isLive = m => m.state === 'in';
 const OFF = { STATUS_POSTPONED: 'تأجلت', STATUS_CANCELED: 'ألغيت', STATUS_ABANDONED: 'توقفت', STATUS_SUSPENDED: 'توقفت' };
@@ -192,6 +193,11 @@ async function fixtures(slug) {
   const days = {}; for (const e of events) (days[dayKey(e.date)] ||= []).push({ ...card_(e), slug, tv: S.tvAll.find(x => x.id === String(e.id))?.tv });
   return Object.values(days).map(l => `<h3 class="group-title">${D.format(new Date(l[0].date))}</h3><ol class="mlist">${l.map(m => matchRow(m)).join('')}</ol>`).join('') || none('لا توجد مباريات مبرمجة في هذه الأيام.');
 }
+// مباريات الدوريات العربية المحفوظة في بيانات الموقع
+function localFixtures(key) {
+  const days = {}; for (const m of S.tvAll.filter(m => m.slug === `tsdb.${key}`)) (days[dayKey(m.date)] ||= []).push(m);
+  return Object.values(days).map(l => `<h3 class="group-title">${D.format(new Date(l[0].date))}</h3><ol class="mlist">${l.map(m => matchRow(m)).join('')}</ol>`).join('') || none('لا توجد مباريات مبرمجة في هذه الأيام.');
+}
 const lmark = k => { const [n, slug] = LGS[k], b = !slug && S.arabData[k]?.badge; return b ? `<img src="${url(b)}" alt="" loading="lazy">` : mark(slug, n); };
 
 // ---------- تصويت الجمهور ----------
@@ -224,7 +230,8 @@ async function loadDay(day, slug = 'all') {
     if (/^#\/(match|matches)/.test(location.hash)) render();
   } catch { S.dayEvents[day] ||= []; }
 }
-const ORDER = ['fifa.world', 'uefa.champions', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.europa', 'caf.champions', 'afc.champions', 'ksa.1', 'ned.1', 'por.1', 'tur.1', 'bel.1'];
+const ORDER = ['fifa.world', 'uefa.champions', 'tsdb.ma', 'tsdb.eg', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.europa', 'caf.champions', 'afc.champions', 'ksa.1', 'tsdb.dz', 'tsdb.tn', 'tsdb.qa', 'tsdb.ae', 'tsdb.iq', 'ned.1', 'por.1', 'tur.1', 'bel.1'];
+const CLUBS_AR = {};
 const strength = s => { const i = ORDER.indexOf(s); return i < 0 ? ORDER.length : i; };
 const EV = { goal: '<i class="ev ball"></i>', own: '<i class="ev ball"></i>', yellow: '<i class="ev yellow" title="إنذار"></i>', red: '<i class="ev red" title="طرد"></i>' };
 function eventsBox(m, open) {
@@ -312,7 +319,7 @@ ${list.length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جا�
 <div class="tabs even">${Object.entries(kinds).map(([k, v]) => `<button data-cat="${k}" aria-pressed="${k === cat}">${v}</button>`).join('')}</div>${list.length || !stars.length ? feed(list) : ''}
 ${list.length < 5 && stars.length ? `<h2>أبرز المحترفين ${esc(NAT[who]?.many || '')} هذا الموسم</h2><ul class="squad">${stars.map(card).join('')}</ul>` : ''}`;
   },
-  credits: () => `<div class="page"><h1>المصادر</h1><p>النتائج والترتيب: ESPN. ترتيب الدوريات العربية: ويكيبيديا (CC BY-SA). شعارات الدوريات: TheSportsDB.</p><p>صور اللاعبين من Wikimedia Commons برخص حرة. الصور معروضة مقصوصة.</p></div><h2>صور الواجهة</h2><ul class="cred">${HERO.map(([, n, f, by, lic]) => `<li>${n}: ${esc(by)}، ${lic}</li>`).join('')}</ul><h2>صور اللاعبين والأخبار</h2><ul class="cred">${[...new Set([...S.players.map(p => p.photo), ...S.all.map(n => n.pic?.f)].filter(Boolean))].map(f => `<li><bdi>${esc(f)}</bdi></li>`).join('')}</ul>`,
+  credits: () => `<div class="page"><h1>المصادر</h1><p>النتائج والترتيب: ESPN. ترتيب الدوريات العربية: المواقع الرسمية، أو محسوب من نتائج TheSportsDB، أو ويكيبيديا (CC BY-SA). مباريات الدوريات العربية: TheSportsDB. أخبار الصحافة: العنوان ومقتطف قصير مع ذكر المصدر. شعارات الدوريات: TheSportsDB.</p><p>صور اللاعبين من Wikimedia Commons برخص حرة. الصور معروضة مقصوصة.</p></div><h2>صور الواجهة</h2><ul class="cred">${HERO.map(([, n, f, by, lic]) => `<li>${n}: ${esc(by)}، ${lic}</li>`).join('')}</ul><h2>صور اللاعبين والأخبار</h2><ul class="cred">${[...new Set([...S.players.map(p => p.photo), ...S.all.map(n => n.pic?.f)].filter(Boolean))].map(f => `<li><bdi>${esc(f)}</bdi></li>`).join('')}</ul>`,
   story(id) {
     const n = S.all.find(n => String(n.id) === id); if (!n) return none('هذا الخبر غير موجود. <a class="link" href="#/">العودة إلى الرئيسية</a>');
     return `<article class="story"><h1>${esc(n.title)}</h1><div class="by"><span>${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</span><span>${CAT[n.cat] || ''}</span>${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
@@ -353,7 +360,7 @@ ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${es
       else body = none('بيانات كأس هذا البلد غير متوفرة بعد.');
     } else if (sec === 'fixtures') {
       if (slug) show(boxId, fixtures(slug), 'تعذر جلب مباريات هذا الدوري.');
-      else body = none('مباريات هذا الدوري غير متوفرة بعد.');
+      else body = localFixtures(key);
     } else if (slug) {
       if (sec === 'scorers') show(boxId, espnScorers(slug).then(l => scorersHtml(l, teamAr)), 'لم تتوفر لائحة الهدافين.');
       else show(boxId, loadCup(slug).then(d => sec === 'teams' ? teamsHtml((d.table.children || []).flatMap(g => g.standings.entries.map(e => ({ name: teamAr(e.team.displayName), logo: e.team.logos?.[0]?.href }))).sort((a, b) => a.name.localeCompare(b.name))) : cupHtml(slug, d, S.open)), 'تعذر جلب ترتيب هذا الدوري.');

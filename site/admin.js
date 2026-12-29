@@ -38,7 +38,8 @@ function panel({ news, messages = [], stats, visits, pending, approved, comments
 <label>النوع<select name="cat">${options(CAT, 'general')}</select></label>
 <label>الجنسية (لأخبار المحترفين والمواهب)<select name="nat"><option value="">بدون</option>${options(Object.fromEntries(NATS.map(n => [n[0], n[1]])))}</select></label>
 <label>الدوري (لأخبار الدوريات)<select name="league"><option value="">بدون</option>${options(Object.fromEntries(LEAGUE_NEWS.map(l => [l[0], l[1]])))}</select></label>
-<label>رابط صورة https (اختياري)<input type="url" name="photo" dir="ltr" pattern="https://.*"></label>
+<label>صورة من الهاتف (اختياري)<input type="file" name="file" accept="image/*"></label>
+<label>أو رابط صورة https<input type="url" name="photo" dir="ltr" pattern="https://.*"></label>
 <label>رابط فيديو يوتيوب (اختياري)<input type="url" name="video" dir="ltr"></label>
 <label>المصدر (اختياري)<input type="text" name="source" maxlength="80"></label>
 <p class="note">للمواهب: اختر قسم «موهبة»، واكتب اسم اللاعب في العنوان.</p>
@@ -60,12 +61,26 @@ async function run(button, body, done) {
     if (button) button.disabled = false; else { who = null; gate(); }
   }
 }
-app.addEventListener('submit', e => {
+// تُصغّر الصورة في الهاتف قبل الإرسال
+async function shrink(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .82);
+}
+app.addEventListener('submit', async e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target)), b = e.target.querySelector('button');
   if (e.target.classList.contains('gate')) { who = f; run(b, { action: 'list' }, ''); }
   else if (e.target.classList.contains('value')) run(b, { action: 'value', ...f }, 'حُفظت القيمة.');
-  else run(b, { action: 'add', post: f }, 'نُشر. يظهر في الموقع عند تحديث الصفحة.');
+  else {
+    const file = f.file; delete f.file;
+    if (file?.size) {
+      b.disabled = true; say('جارٍ رفع الصورة…');
+      try { f.file = await shrink(file); } catch { say('تعذرت قراءة هذه الصورة. جرّب صورة أخرى.'); b.disabled = false; return; }
+    }
+    run(b, { action: 'add', post: f }, 'نُشر. يظهر في الموقع عند تحديث الصفحة.');
+  }
 });
 app.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
