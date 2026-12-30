@@ -370,8 +370,10 @@ table.std.rank :is(th,td):nth-child(n){display:table-cell}table.std tr.home td{b
 .scout{display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px 10px;color:inherit}.scout:hover{border-color:var(--violet)}.scout small{color:var(--soft);line-height:1.4}
 .ava{width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:3px solid var(--violet)}.ava.no{display:grid;place-items:center;background:var(--night);color:#fff;font:700 2rem var(--disp)}
 .scoutpage{text-align:center}.scoutpage .ava{width:140px;height:140px}.scoutpage .by{justify-content:center}.scoutpage>p{text-align:start}.scoutpage>p.by{text-align:center}
-.cine{margin:0;overflow:hidden;border-radius:16px;background:#000;aspect-ratio:16/9}.stadium .cine img{width:100%;height:100%;max-height:none;border-radius:0;animation:cine 18s ease-in-out infinite alternate}
-@keyframes cine{0%{transform:scale(1) translate(0,0)}50%{transform:scale(1.22) translate(3%,-2%)}100%{transform:scale(1.35) translate(-4%,3%)}}
+.cine{margin:0;overflow:hidden;border-radius:16px;background:#000;aspect-ratio:16/9;position:relative}.stadium .cine img{position:absolute;inset:0;width:100%;height:100%;max-height:none;border-radius:0;opacity:0;transition:opacity 1.2s;animation:cine 9s ease-out forwards}.stadium .cine img.on{opacity:1}.stadium .cine img.m1{animation-name:cine2}.stadium .cine img.m2{animation-name:cine3}
+@keyframes cine{from{transform:scale(1)}to{transform:scale(1.25) translate(3%,-2%)}}
+@keyframes cine2{from{transform:scale(1.3) translate(-5%,0)}to{transform:scale(1.3) translate(5%,0)}}
+@keyframes cine3{from{transform:scale(1.35) translate(0,4%)}to{transform:scale(1.05)}}
 .map.stmap text{font-size:14px}
 @media(prefers-reduced-motion:reduce){.stadium .cine img{animation:none}}
 .adminbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}

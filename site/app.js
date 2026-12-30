@@ -5,7 +5,7 @@ import { regionPage, transfersPage, fansPage, tacticsPage, learnPage, funPage, t
 import { TACTICS, ACADEMY } from './library.js';
 import { gameClick } from './games.js';
 import { playYt, clip } from './video.js';
-import { stadiumsPage, stadiumName } from './stadiums.js';
+import { stadiumsPage, stadiumName, cinema } from './stadiums.js';
 import { skillsPage } from './skills.js';
 import { paged, commentsBox, mount, talentForm, fanForm } from './community.js';
 import { NATS, NAT, STARS } from './nats.js';
@@ -68,9 +68,27 @@ async function pull() {
 }
 
 // ---------- المباشر: يُسأل ESPN من المتصفح كل 30 ثانية ----------
-const soon = m => m.state !== 'post' && +new Date(m.date) < Date.now() + 10 * 6e4 && +new Date(m.date) > Date.now() - 5 * 36e5;
+// كل مباراة حان وقتها ولم تنته في البيانات المحفوظة (آخر ثلاثة أيام)
+const soon = m => m.state !== 'post' && +new Date(m.date) < Date.now() + 10 * 6e4 && +new Date(m.date) > Date.now() - 3 * DAY;
+// مباريات الدوريات العربية: تُسأل TheSportsDB عن كل واحدة، بحد ثماني مباريات كل خمس دقائق
+const asked = new Map();
+async function liveArab() {
+  const due = S.tvAll.filter(m => m.id.startsWith('tsdb') && soon(m) && Date.now() - (asked.get(m.id) || 0) > 5 * 6e4).slice(0, 8);
+  for (const m of due) {
+    asked.set(m.id, Date.now());
+    try {
+      const e = (await (await fetch(`https://www.thesportsdb.com/api/v1/json/123/lookupevent.php?id=${m.id.slice(4)}`)).json()).events?.[0];
+      if (!e || e.intHomeScore === null || e.intHomeScore === '') continue;
+      const done = /^(FT|AET|PEN|AP|Match Finished)$/i.test(e.strStatus || '');
+      m.state = done ? 'post' : 'in'; m.status = ''; m.clock = done ? 'انتهت' : e.strStatus || '';
+      m.home.score = String(e.intHomeScore); m.away.score = String(e.intAwayScore);
+    } catch { /* نبقي ما لدينا */ }
+  }
+}
 async function live() {
-  const act = S.tvAll.filter(m => soon(m) && !m.id.startsWith('tsdb')); if (!act.length || document.hidden) return;
+  if (document.hidden || !S.tvAll.some(soon)) return;
+  await liveArab();
+  const act = S.tvAll.filter(m => soon(m) && !m.id.startsWith('tsdb'));
   await Promise.all([...new Set(act.map(m => m.day))].map(async day => {
     try {
       const j = await (await fetch(`${API}/all/scoreboard?dates=${day}&limit=900`)).json();
@@ -104,7 +122,9 @@ const teamName = (m, t) => m.slug?.startsWith('tsdb.') ? CLUBS_AR[m.slug.slice(5
 const clubName = p => ARAB_CC.includes(p.cc) && p.teamAr ? p.teamAr : teamAr(p.team);
 const isLive = m => m.state === 'in';
 const OFF = { STATUS_POSTPONED: 'تأجلت', STATUS_CANCELED: 'ألغيت', STATUS_ABANDONED: 'توقفت', STATUS_SUSPENDED: 'توقفت' };
-const clock = m => OFF[m.status] || (isLive(m) ? (m.status === 'STATUS_HALFTIME' ? 'استراحة' : `مباشر <bdi>${esc(m.clock)}</bdi>`) : m.state === 'post' ? 'انتهت' : T.format(new Date(m.date)));
+const clock = m => OFF[m.status] || (isLive(m) ? (m.status === 'STATUS_HALFTIME' ? 'استراحة' : `مباشر <bdi>${esc(m.clock)}</bdi>`) : m.state === 'post' ? 'انتهت' : overdue(m) || T.format(new Date(m.date)));
+// حان الوقت ولم تصل النتيجة بعد: لا نكتب «لم تبدأ»
+const overdue = m => { const t = Date.now() - +new Date(m.date); return m.state !== 'pre' || t < 0 ? '' : t < 2 * 36e5 ? 'انطلقت' : 'في انتظار النتيجة'; };
 const played = m => m.state !== 'pre' && !OFF[m.status];
 const crest = (t, c = '') => t.logo ? `<img class="${c}" src="${url(t.logo)}" alt="" loading="lazy">` : '';
 const file = (f, w) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=${w}`;
@@ -248,7 +268,7 @@ function matchRow(m, nat, full) {
   const team = t => `<span class="side">${crest(t)}<bdi>${esc(teamName(m, t))}</bdi></span>`;
   const mid = played(m) ? `<strong><bdi dir="ltr">${esc(m.away.score)} - ${esc(m.home.score)}</bdi></strong>` : `<strong>${T.format(new Date(m.date))}</strong>`;
   const ch = m.tv ? [...arabTv(m), ...m.tv.filter(c => !ARAB.test(c)).sort((x, y) => prio(x) - prio(y))] : [];
-  return `<li class="${isLive(m) ? 'on' : ''}">${full ? '<div class="line">' : `<a class="line" href="#/match/${esc(m.id)}">`}${team(m.home)}<span class="mid">${mid}<small class="${isLive(m) ? 'live' : ''}">${played(m) || OFF[m.status] ? clock(m) : 'لم تبدأ'}</small></span>${team(m.away)}${full ? '</div>' : '</a>'}
+  return `<li class="${isLive(m) ? 'on' : ''}">${full ? '<div class="line">' : `<a class="line" href="#/match/${esc(m.id)}">`}${team(m.home)}<span class="mid">${mid}<small class="${isLive(m) ? 'live' : ''}">${played(m) || OFF[m.status] ? clock(m) : overdue(m) || 'لم تبدأ'}</small></span>${team(m.away)}${full ? '</div>' : '</a>'}
 ${!full && ch.length ? `<a class="chs" href="#/match/${esc(m.id)}">${ch.slice(0, 2).map(c => `<bdi>${logoOf(c)}${esc(label(c))}</bdi>`).join('')}<span>كل القنوات (${ch.length})</span></a>` : ''}
 ${nat && m.players.length ? people(m) : ''}${eventsBox(m, full)}</li>`;
 }
@@ -624,13 +644,14 @@ function adminBar(page, arg) {
 function render(keep) {
   const [, p = '', raw] = location.hash.split('?')[0].split('/'), page = pages[p] ? p : '', arg = raw && decodeURIComponent(raw);
   // لا نعيد رسم الصفحات الثابتة أثناء التحديث الآلي حتى لا يفقد الزائر مكانه
-  if (keep && (document.activeElement?.classList.contains('find') || !['', 'matches', 'guide'].includes(page))) return;
+  if (keep && (document.activeElement?.classList.contains('find') || !['', 'matches', 'match', 'guide'].includes(page))) return;
   const form = keep ? main.querySelector('form.contact') : null;
   const pos = keep ? [...main.querySelectorAll('.track')].map(t => [t.id, t.scrollLeft]) : [];
   main.innerHTML = crumbs(page, arg) + pages[page](arg);
   if (form) { const f = main.querySelector('form.contact'); if (f) f.replaceWith(form); }
   mount(S.vote);
   adminBar(page, arg);
+  cinema(main);
   pos.forEach(([id, x]) => { const t = document.getElementById(id); if (t) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; } });
   menu(false);
   const at = { story: 'news', league: 'leagues', match: 'matches', passion: 'fans' }[page] || page;

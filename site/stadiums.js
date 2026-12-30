@@ -23,6 +23,40 @@ ${Object.entries(m.pos).filter(([cc]) => lands[cc]?.n >= 8).map(([cc, [x, y]]) =
 }
 const world = m => m ? `<svg class="map stmap" viewBox="${m.box}" role="group" aria-label="خريطة القارات">${m.shapes.map(([k, d], i) => SHAPE[k] ? `<a href="#/stadiums/w~${SHAPE[k]}" aria-label="${CONT.find(c => c[0] === SHAPE[k])[1]}"><path class="land in h${i % 4}" d="${d}"/></a>` : `<path class="land" d="${d}"/>`).join('')}
 ${Object.entries(m.labels).map(([k, [x, y]]) => `<a href="#/stadiums/w~${SHAPE[k]}" tabindex="-1"><text x="${x}" y="${y}">${CONT.find(c => c[0] === SHAPE[k])[1]}</text></a>`).join('')}</svg>` : '';
+// عدة صور للملعب من تصنيفه في ويكيميديا كومنز، تُعرض كفيلم قصير
+const api = (host, q) => fetch(`https://${host}/w/api.php?format=json&origin=*&${q}`).then(r => r.json());
+const UNWANTED = /map|plan|logo|flag|diagram|ticket|seat ?map|locator|coat|crest|\.svg|\.png|\.pdf/i;
+const galleries = new Map();
+async function gallery(id) {
+  if (!galleries.has(id)) galleries.set(id, (async () => {
+    const e = await api('www.wikidata.org', `action=wbgetentities&ids=${id}&props=claims`);
+    const cat = e.entities?.[id]?.claims?.P373?.[0]?.mainsnak?.datavalue?.value; if (!cat) return [];
+    const j = await api('commons.wikimedia.org', `action=query&list=categorymembers&cmtype=file&cmlimit=80&cmtitle=${encodeURIComponent(`Category:${cat}`)}`);
+    return (j.query?.categorymembers || []).map(f => f.title.replace(/^File:/, '')).filter(f => /\.jpe?g$/i.test(f) && !UNWANTED.test(f));
+  })().catch(() => { galleries.delete(id); return []; }));
+  return galleries.get(id);
+}
+let timer = 0;
+export async function cinema(root) {
+  clearInterval(timer);
+  const box = root.querySelector('.cine[data-q]'); if (!box) return;
+  const id = box.dataset.q, list = await gallery(id); if (!box.isConnected || !list.length) return;
+  const first = data.find(s => s.id === id)?.img, step = Math.max(1, Math.floor(list.length / 10));
+  const shots = [...new Set([first, ...list.filter((_, i) => i % step === 0)])].slice(0, 12);
+  const note = box.nextElementSibling; note.hidden = false;
+  let at = 0;
+  const show = () => { note.textContent = `لقطة ${at + 1} من ${shots.length}`; };
+  show(); if (shots.length < 2) return;
+  timer = setInterval(() => {
+    if (!box.isConnected) return clearInterval(timer);
+    if (document.hidden) return;
+    at = (at + 1) % shots.length;
+    const img = new Image();
+    img.alt = ''; img.className = `m${at % 3}`;
+    img.onload = () => { box.append(img); requestAnimationFrame(() => img.classList.add('on')); while (box.children.length > 2) box.firstElementChild.remove(); show(); };
+    img.src = photo({ img: shots[at] }, 1280);
+  }, 5000);
+}
 export function stadiumsPage(arg, x) {
   const [a = '', b = '', c = '', d = ''] = String(arg || '').split('~');
   const head = (t, p = '') => `<div class="page"><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
@@ -32,7 +66,7 @@ export function stadiumsPage(arg, x) {
   if (a.startsWith('s-')) {
     const s = data.find(s => s.id === a.slice(2)); if (!s) return head('الملاعب') + x.none('هذا الملعب غير موجود.');
     const rows = [['الدولة', s.land], ['المدينة', s.city], ['سنة التأسيس', s.year], ['السعة', s.cap && `${num(s.cap)} متفرج`], ['المهندس المعماري', s.arch], ['المساحة', s.area && `${num(Math.round(s.area))} متر مربع`], ['يستضيف', s.team]].filter(r => r[1]);
-    return `<article class="stadium"><figure class="cine"><img src="${esc(photo(s, 1280))}" alt="${esc(s.name)}" data-l="🏟️"></figure><h1>${esc(s.name)}</h1><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="note">المعلومات من ويكي بيانات، والصورة من ويكيميديا كومنز برخصة حرة.</p></article>`;
+    return `<article class="stadium"><figure class="cine" data-q="${esc(s.id)}"><img class="on" src="${esc(photo(s, 1280))}" alt="${esc(s.name)}" data-l="🏟️"></figure><p class="note cinenote" hidden></p><h1>${esc(s.name)}</h1><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="note">المعلومات من ويكي بيانات، والصورة من ويكيميديا كومنز برخصة حرة.</p></article>`;
   }
   const grid = l => l.length ? paged(l, 24, part => `<div class="stads">${part.map(card).join('')}</div>`) : x.none('لا توجد ملاعب موثقة بصورة لهذه الدولة بعد.');
   // مدن الدولة ثم ملاعبها
