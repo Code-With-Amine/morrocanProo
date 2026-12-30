@@ -9,6 +9,7 @@ import { arabLeagues, market } from './extra.mjs';
 import { official } from './official.mjs';
 import { updateRounds, arabMatches, mergeTables } from './fixtures.mjs';
 import { feedNews } from './feeds.mjs';
+import { squadTalents } from './talents.mjs';
 import { LGS, COMPS } from '../site/hub.js';
 import { STARS } from '../site/nats.js';
 import { AR_NAMES, AR_TEAMS } from '../config/names.mjs';
@@ -365,6 +366,15 @@ await save('transfers.json', { list: transfers });
 // ترتيب الدوريات العربية كل 6 ساعات، وقيم اللاعبين مرة في الأسبوع
 const stale = (k, hours) => FORCE || !meta[k] || +now - new Date(meta[k]) > hours * 36e5;
 if (stale('arabAt', 6)) { const arab = await arabLeagues({ now, old: await load('arab.json', {}), problems }); if (Object.keys(arab).length) { await save('arab.json', arab); meta.arabAt = now.toISOString(); } }
+// المواهب من قوائم بطولات الناشئين: مرة كل أسبوع، وعند فشل صفحة نبقي ما سبق ونعيد المحاولة
+if (stale('squadsAt', 24 * 7)) {
+  const before = problems.length, squads = await squadTalents({ now, problems });
+  if (squads.length) {
+    const old = problems.length > before ? (await load('squads.json', { players: [] })).players : [];
+    await save('squads.json', { updated: now.toISOString(), players: [...new Map([...old, ...squads].map(p => [p.id, p])).values()] });
+    if (problems.length === before) meta.squadsAt = now.toISOString();
+  }
+}
 // الترتيب المحسوب من النتائج يحل محل ويكيبيديا حين يكون أحدث
 await save('arab.json', mergeTables(await load('arab.json', {}), rounds, { now, ar: (k, n) => CLUBS[k]?.[n] || n }));
 // المواقع الرسمية تُقرأ كل ساعة وتحل محل جدول ويكيبيديا

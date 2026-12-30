@@ -30,6 +30,19 @@ const item = (x, buttons) => `<div class="draft"><b>${esc(x.player || x.title)}<
 const review = (pending = [], approved = [], comments = []) => `<h2>بانتظار المراجعة (${pending.length})</h2>${pending.map(x => item(x, `<button class="go" type="button" data-ok="${esc(x.id)}">قبول ونشر</button><button class="no-go" type="button" data-no="${esc(x.id)}">رفض</button>`)).join('') || '<p class="empty">لا توجد مساهمات جديدة.</p>'}
 <h2>مساهمات منشورة (${approved.length})</h2>${approved.map(x => item(x, `<button class="no-go" type="button" data-no="${esc(x.id)}">إزالة من الموقع</button>`)).join('') || '<p class="empty">لا شيء بعد.</p>'}
 <h2>آخر التعليقات (${comments.length})</h2>${comments.map(c => `<div class="draft"><b>${esc(c.name)}</b><small>${esc(c.article)}</small><p>${esc(c.text)}</p><div class="row"><button class="no-go" type="button" data-delc="${esc(c.id)}">حذف التعليق</button></div></div>`).join('') || '<p class="empty">لا توجد تعليقات.</p>'}`;
+// الرابط القادم من الموقع: #add=القسم أو #fix=رقم الخبر
+let wanted = location.hash;
+async function fromSite(data) {
+  const [, kind, value] = /^#(add|fix)=(.+)$/.exec(wanted) || []; if (!kind) return; wanted = '';
+  const v = decodeURIComponent(value);
+  if (kind === 'add') { const s = app.querySelector('#new select[name=section]'); if ([...s.options].some(o => o.value === v)) s.value = v; app.querySelector('#new').scrollIntoView(); return; }
+  const auto = await fetch('data/articles.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => ({ list: [] }));
+  const old = (data.fixes || []).find(f => f.id === v), n = [...data.news, ...auto.list].find(n => String(n.id) === v) || {};
+  app.querySelector('#new').insertAdjacentHTML('beforebegin', `<form class="draft post fix" data-id="${esc(v)}"><h2>تصحيح خبر</h2>
+<label>العنوان<input type="text" name="title" maxlength="200" value="${esc(old?.title || n.title || '')}"></label><label>النص<textarea name="text" rows="8">${esc(old?.text || n.text || '')}</textarea></label>
+<label class="check"><input type="checkbox" name="hidden" value="1" ${old?.hidden === 'yes' ? 'checked' : ''}> أخفِ هذا الخبر من الموقع</label><div class="row"><button class="go">حفظ التصحيح</button></div></form>`);
+  app.querySelector('form.fix').scrollIntoView();
+}
 function panel({ news, messages = [], stats, visits, pending, approved, comments }) {
   app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn ghost" href="#new">✍️ اكتب مقالة جديدة</a></p>
 <form class="draft post" id="new"><h2>منشور جديد</h2>
@@ -55,7 +68,7 @@ ${review(pending, approved, comments)}
 }
 async function run(button, body, done) {
   if (button) button.disabled = true;
-  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); panel(r); say(done); scrollTo(0, 0); }
+  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); localStorage.setItem('adminMode', '1'); panel(r); say(done); scrollTo(0, 0); await fromSite(r); }
   catch (e) {
     say(e instanceof TypeError || e instanceof SyntaxError ? 'تعذر الاتصال بالخادم. تأكد من رابط Web app.' : e.message);
     if (button) button.disabled = false; else { who = null; gate(); }
@@ -72,6 +85,7 @@ app.addEventListener('submit', async e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target)), b = e.target.querySelector('button');
   if (e.target.classList.contains('gate')) { who = f; run(b, { action: 'list' }, ''); }
+  else if (e.target.classList.contains('fix')) run(b, { action: 'fix', id: e.target.dataset.id, ...f }, 'حُفظ التصحيح. يظهر في الموقع عند تحديث الصفحة.');
   else if (e.target.classList.contains('value')) run(b, { action: 'value', ...f }, 'حُفظت القيمة.');
   else {
     const file = f.file; delete f.file;
@@ -84,7 +98,7 @@ app.addEventListener('submit', async e => {
 });
 app.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if ('out' in b.dataset) { sessionStorage.removeItem('admin'); who = null; say(''); gate(); }
+  if ('out' in b.dataset) { sessionStorage.removeItem('admin'); localStorage.removeItem('adminMode'); who = null; say(''); gate(); }
   if (b.dataset.ok) run(b, { action: 'approve', id: b.dataset.ok }, 'نُشرت.');
   if (b.dataset.no) run(b, { action: 'reject', id: b.dataset.no }, 'رُفضت.');
   if (b.dataset.delc && confirm('حذف هذا التعليق؟')) run(b, { action: 'delComment', id: b.dataset.delc }, 'حُذف التعليق.');

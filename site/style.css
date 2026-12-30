@@ -365,3 +365,13 @@ table.std.rank :is(th,td):nth-child(n){display:table-cell}table.std tr.home td{b
 .trap{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;border:0!important;clip-path:inset(50%);opacity:0;pointer-events:none}.check{display:flex!important;gap:8px;align-items:flex-start}.check input{width:auto!important;margin-top:6px}
 .suggest{max-width:720px;margin:12px 0}.suggest>summary{display:inline-block;cursor:pointer;background:var(--violet);color:#fff;border-radius:999px;padding:9px 18px;font-weight:700;list-style:none}.suggest>summary::-webkit-details-marker{display:none}
 .tablewrap{overflow-x:auto;margin:8px 0 18px}.visits{width:100%;border-collapse:collapse;background:#fff}.visits th,.visits td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start}.visits th{background:var(--mist)}.visits small{color:var(--soft)}
+
+.scouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:1fr;gap:10px;margin:12px 0}
+.scout{display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px 10px;color:inherit}.scout:hover{border-color:var(--violet)}.scout small{color:var(--soft);line-height:1.4}
+.ava{width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:3px solid var(--violet)}.ava.no{display:grid;place-items:center;background:var(--night);color:#fff;font:700 2rem var(--disp)}
+.scoutpage{text-align:center}.scoutpage .ava{width:140px;height:140px}.scoutpage .by{justify-content:center}.scoutpage>p{text-align:start}.scoutpage>p.by{text-align:center}
+.cine{margin:0;overflow:hidden;border-radius:16px;background:#000;aspect-ratio:16/9}.stadium .cine img{width:100%;height:100%;max-height:none;border-radius:0;animation:cine 18s ease-in-out infinite alternate}
+@keyframes cine{0%{transform:scale(1) translate(0,0)}50%{transform:scale(1.22) translate(3%,-2%)}100%{transform:scale(1.35) translate(-4%,3%)}}
+.map.stmap text{font-size:14px}
+@media(prefers-reduced-motion:reduce){.stadium .cine img{animation:none}}
+.adminbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}

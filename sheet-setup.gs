@@ -10,6 +10,7 @@ const COMMENTS = ['date', 'article', 'name', 'text', 'visitor', 'id'];
 const USERS = ['name', 'visitor', 'date'];
 const SUGGEST = ['id', 'date', 'kind', 'status', 'name', 'cc', 'player', 'age', 'club', 'pos', 'category', 'title', 'text', 'video', 'visitor'];
 const ARCHIVE = ['id', 'date', 'section', 'title', 'text', 'source'];
+const FIXES = ['id', 'title', 'text', 'hidden', 'date'];
 const NEWS = ['section', 'title', 'text', 'photo', 'video', 'league', 'source', 'date', 'published', 'id', 'nat', 'cat', 'age', 'club'];
 
 function setup() {
@@ -141,7 +142,7 @@ function visits_() {
 }
 const admin_ = () => ({
   ok: true, news: rows_('News', NEWS).filter(r => r.title).slice(-60).reverse(), messages: rows_('Messages', ['date', 'name', 'reply', 'message']).slice(-30).reverse(), stats: stats_(),
-  visits: visits_(), pending: rows_('Suggestions', SUGGEST).filter(r => r.status === 'pending').slice(-50).reverse(), approved: approved_(), comments: rows_('Comments', COMMENTS).slice(-50).reverse(),
+  visits: visits_(), fixes: rows_('Fixes', FIXES).filter(r => r.id), pending: rows_('Suggestions', SUGGEST).filter(r => r.status === 'pending').slice(-50).reverse(), approved: approved_(), comments: rows_('Comments', COMMENTS).slice(-50).reverse(),
 });
 
 function tab_(name, head) {
@@ -171,7 +172,7 @@ function doGet(e) {
   const p = e.parameter;
   if (p.q === 'news') {
     const ok = approved_();
-    return json_({ news: rows_('News', NEWS).filter(r => r.title && r.published === 'yes').slice(-1000), values: rows_('Values', ['player', 'value']), talents: ok.filter(x => x.kind === 'talent'), fans: ok.filter(x => x.kind === 'fan') });
+    return json_({ news: rows_('News', NEWS).filter(r => r.title && r.published === 'yes').slice(-1000), fixes: rows_('Fixes', FIXES).filter(r => r.id), values: rows_('Values', ['player', 'value']), talents: ok.filter(x => x.kind === 'talent'), fans: ok.filter(x => x.kind === 'fan') });
   }
   if (p.q === 'comments') return json_({ comments: rows_('Comments', COMMENTS).filter(r => r.article === p.article).slice(-200).map(r => ({ name: r.name, text: r.text, date: r.date })) });
   const week = p.week || '', club = p.club || '';
@@ -238,6 +239,13 @@ function doPost(e) {
       if (p.file) { p.photo = savePhoto_(p.file); delete p.file; }
       const row = Object.assign({}, p, { id: Utilities.getUuid(), date: new Date().toISOString(), published: 'yes' });
       news.appendRow(NEWS.map(k => safe_(row[k])));
+    } else if (q.action === 'fix' || q.action === 'unfix') {
+      // تصحيح أو إخفاء أي خبر في الموقع، حتى الأخبار الآلية
+      const id = String(q.id || '').trim();
+      if (!id) return json_({ ok: false, error: 'رقم الخبر مطلوب' });
+      const sheet = tab_('Fixes', FIXES), ids = sheet.getDataRange().getDisplayValues().map(r => r[0]);
+      for (let i = ids.length - 1; i > 0; i--) if (ids[i] === id) sheet.deleteRow(i + 1);
+      if (q.action === 'fix') sheet.appendRow([id, q.title, q.text, q.hidden ? 'yes' : '', new Date().toISOString()].map(safe_));
     } else if (q.action === 'del') {
       const ids = news.getDataRange().getDisplayValues().map(r => r[NEWS.indexOf('id')]);
       const i = ids.indexOf(String(q.id));
