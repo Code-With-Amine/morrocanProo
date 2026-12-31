@@ -35,6 +35,8 @@ jobs:
           FULL: ${{ inputs.full && '1' || '0' }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/update.mjs
+      - name: صفحات المقالات وخريطة الموقع
+        run: node scripts/seo.mjs
       - name: نشر
         run: |
           touch site/.nojekyll

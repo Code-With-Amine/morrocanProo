@@ -1,3 +1,5 @@
 site/data/*.json
 !site/data/channels.json
 node_modules
+site/a/
+site/sitemap.xml
