@@ -34,19 +34,35 @@ const ownItem = r => {
   return { id: `own-${r.id}`, title: r.title, text: r.text || '', section: r.section, league: r.league || null, nat: r.nat || null, cat: r.cat || 'general', date: r.date, age: +r.age || null, club: r.club || null,
     img: photo, video: String(r.video || '').match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/)?.[1] || null, sources: r.source ? [{ name: r.source }] : [] };
 };
-let counted = false;
-async function pull() {
+let counted = false, ownAsked = false, ownCache = null;
+try { ownCache = JSON.parse(localStorage.getItem('own-news')); } catch { /* التخزين مغلق */ }
+// جدول Google بطيء: لا ننتظره أول مرة، نعرض الموقع ثم ندمج ما فيه عند وصوله
+const askOwn = () => fetch(`${S.vote}?q=news`, { signal: AbortSignal.timeout(8000) }).then(r => r.json()).then(v => {
+  ownCache = v; try { localStorage.setItem('own-news', JSON.stringify(v)); } catch { /* ممتلئ */ } return v;
+}).catch(() => ownCache);
+async function pull(cached) {
   // قيم يحدّثها صاحب الموقع بيده في values.json وتسبق قيم المجموعة
-  const read = f => fetch(f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  const raw = f => fetch(f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  // كل الملفات تُطلب معاً لا واحداً بعد الآخر
+  const early = Object.fromEntries(['values.json', 'api.json', 'talents-hand.json', 'teams-ar.json', 'teams-arab.json', 'data/covers.json', 'videos.json', 'live-streams.json', 'transfers-hand.json', 'data/squads.json', 'data/transfers.json', 'data/slugs.json'].map(f => [f, raw(f)]));
+  const read = f => early[f] || raw(f);
   const hand = Object.assign({}, ...await Promise.all(['values.json'].map(read)));
   const j = f => fetch(`data/${f}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
   const [m, p, n, c, ch, lg, tl, ar, mk, ap] = await Promise.all(['matches', 'players', 'articles', 'countries', 'channels', 'leagues', 'talents', 'arab', 'market', 'arabs'].map(j));
   if (ap) S.arabs = ap.players;
-  const [trs, slg] = await Promise.all(['transfers', 'slugs'].map(j));
-  if (trs) S.transfers = trs.list; if (slg) S.slugs = slg;
+  const [trs, slg] = await Promise.all(['data/transfers.json', 'data/slugs.json'].map(read));
+  if (trs.list) S.transfers = trs.list; if (Object.keys(slg).length) S.slugs = slg;
   S.vote = (await read('api.json')).url || '';
   if (!counted && S.vote) { counted = true; hit(); }
-  const own = S.vote ? await fetch(`${S.vote}?q=news`, { signal: AbortSignal.timeout(8000) }).then(r => r.json()).catch(() => null) : null;
+  let own = null;
+  if (S.vote) {
+    if (cached) own = ownCache;
+    else if (ownAsked) own = await askOwn();
+    else {
+      ownAsked = true; own = ownCache;
+      askOwn().then(v => { if (v && JSON.stringify(v) !== JSON.stringify(own)) pull(true).then(() => { if (!main.contains(document.activeElement)) render(); }); });
+    }
+  }
   if (own) {
     if (n) n.list = [...n.list, ...own.news.map(ownItem)].sort((a, b) => b.date.localeCompare(a.date));
     if (n && own.fixes?.length) {

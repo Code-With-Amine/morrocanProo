@@ -97,3 +97,18 @@ h2{font-size:1.4rem}
 #main ul,#main p{overflow-wrap:anywhere}
 
 .strip .livelink::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#FF3B57;margin-inline-end:6px}
+
+/* شاشة التحميل: كرة "تفكر" بألوان الموقع، وتختفي حين يُرسم المحتوى */
+.preload{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:26px;background:radial-gradient(circle at 50% 42%,#43179F,#2A0F5C 55%,#1B0940);color:#fff;font-weight:500;animation:giveup 0s 12s forwards}
+.orb{position:relative;width:148px;height:148px;display:grid;place-items:center}
+.orb i{position:absolute;inset:0;border-radius:44% 56% 52% 48%/48% 44% 56% 52%;mix-blend-mode:screen;filter:blur(6px);animation:swirl 3.2s linear infinite}
+.orb i:nth-child(1){background:linear-gradient(135deg,#5B21D6,#5B21D600 70%)}
+.orb i:nth-child(2){background:linear-gradient(225deg,#B794FF,#B794FF00 65%);animation-duration:4.4s;animation-direction:reverse}
+.orb i:nth-child(3){background:linear-gradient(20deg,#8B5CF6,#8B5CF600 60%);animation-duration:5.6s;inset:12px}
+.orb img{position:relative;animation:breathe 1.8s ease-in-out infinite}
+.preload p{margin:0}.dots b{animation:blink 1.2s infinite}.dots b:nth-child(2){animation-delay:.2s}.dots b:nth-child(3){animation-delay:.4s}
+@keyframes swirl{to{transform:rotate(360deg)}}
+@keyframes breathe{50%{transform:scale(1.09)}}
+@keyframes blink{0%,60%,100%{opacity:.2}30%{opacity:1}}
+@keyframes giveup{to{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.orb i,.orb img,.dots b{animation:none}}
