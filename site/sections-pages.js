@@ -120,8 +120,10 @@ export function bank(S, ar = v => v) {
     ...(POS[p.pos] ? [() => q(`ما مركز ${n}؟`, POS[p.pos], Object.values(POS))] : []), ...(p.league ? [() => q(`في أي دوري يلعب ${n}؟`, p.league, leagues)] : [])]; })];
 }
 export function funPage(arg, x) {
-  if (!arg) return head('تسلية وترفيه') + tiles([['#/fun/quiz', '🏆', 'بطل المحترفين', 'عشرون سؤالاً'], ['#/fun/jokes', '😄', 'نكت رياضية'], ['#/fun/penalty', '🎯', 'ضربات الجزاء'], ['#/fun/keeper', '🧤', 'تصديات الحارس']]);
+  if (!arg) return head('تسلية وترفيه') + tiles([['#/fun/shootout', '🥅', 'ليلة الترجيح', 'سدد وتصدَّ، ضد الكمبيوتر أو صديقك'], ['#/fun/quiz', '🏆', 'بطل المحترفين', 'عشرون سؤالاً'], ['#/fun/jokes', '😄', 'نكت رياضية'], ['#/fun/penalty', '🎯', 'ضربات الجزاء'], ['#/fun/keeper', '🧤', 'تصديات الحارس']]);
   if (arg === 'jokes') return head('نكت رياضية', 'اضغط على البطاقة لترى الخاتمة.') + paged(JOKES, 10, (part, from) => `<div class="jokes">${part.map(([q, a], k) => { const i = from + k; return `<details data-id="joke-${i}" ${x.S.open.has(`joke-${i}`) ? 'open' : ''}><summary><span>${['😂', '🤣', '😅', '😆'][i % 4]}</span>${q}</summary><p>${a}</p></details>`; }).join('')}</div>`);
+  // اللعبة الكاملة في مجلد penalty، وتُحمّل عند فتح صفحتها فقط
+  if (/^shootout/.test(arg)) return head('ليلة الترجيح', 'ركلات ترجيح حقيقية: أنت المسدد وأنت الحارس.') + '<div id="shootout"><p class="empty">جارٍ تجهيز الملعب…</p></div>';
   if (arg === 'penalty') return head('ضربات الجزاء', 'اضغط على الزاوية التي تريد التسديد نحوها.') + gameHtml('pk');
   if (arg === 'keeper') return head('تصديات الحارس', 'بعد التسديدة اضغط بسرعة على مكان الكرة.') + gameHtml('gk');
   const S = x.S;

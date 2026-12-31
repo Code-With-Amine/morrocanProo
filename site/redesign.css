@@ -112,3 +112,7 @@ h2{font-size:1.4rem}
 @keyframes blink{0%,60%,100%{opacity:.2}30%{opacity:1}}
 @keyframes giveup{to{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.orb i,.orb img,.dots b{animation:none}}
+
+/* دعوة إلى لعبة ركلات الترجيح في الرئيسية */
+.playnow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:44px;border-radius:20px;padding:24px;color:#fff;background:repeating-linear-gradient(90deg,#1C6E38 0 60px,#22803F 60px 120px)}
+.playnow b{display:block;font:800 1.5rem/1.5 var(--disp)}.playnow i{font-style:normal;font-weight:700;background:#fff;color:#155A2C;border-radius:12px;padding:11px 24px}.playnow:hover i{background:var(--night);color:#fff}

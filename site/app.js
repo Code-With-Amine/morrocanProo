@@ -330,6 +330,7 @@ ${block('المحترفون العرب', '#/news', 'كل أخبار المحتر
 ${block('الانتقالات', '#/transfers', 'كل الانتقالات', moves.length ? `<div class="two">${moves.map(n => story(n, true)).join('')}</div>` : '')}
 ${block('كرة القدم العالمية', '#/world', 'المزيد', grid(world))}
 ${block('الكرة العربية', '#/arab', 'المزيد', grid(arab))}
+<a class="playnow" href="#/fun/shootout"><span><b>ليلة الترجيح</b>خمس ركلات تفصلك عن الفوز. العب ضد الكمبيوتر أو تحدَّ صديقك.</span><i>العب الآن</i></a>
 <div class="ad-slot" data-ad="home-middle" hidden></div>
 ${block('الدوريات والبطولات', '#/leagues', 'كل الدوريات', `<div class="chips">${['ma', 'eg', 'sa', 'dz', 'tn', 'qa', 'ae', 'iq', 'eng', 'esp', 'ita', 'ger', 'fra'].filter(k => LGS[k]).map(k => `<a href="#/league/${k}">${esc(LGS[k][0])}</a>`).join('')}<a href="#/cups">البطولات العالمية</a></div>`)}
 ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوهات', `<div class="doors">${[['#/skills', 'مهارات النجوم', 'أجمل لقطات اللاعبين العرب'], ['#/tactics', 'تكتيك', 'الخطط وطرق اللعب مشروحة'], ['#/learn', 'أكاديمية كرة القدم', 'تمارين ودروس للناشئين'], ['#/fans', 'جماهير وشغف', 'الأهازيج والتيفو والتنقلات']].map(([h, t, d]) => `<a href="${h}"><b>${t}</b><span>${d}</span></a>`).join('')}</div>`)}`;
@@ -613,7 +614,7 @@ function trail(page, arg = '') {
     if (parts[0].startsWith('s-')) t.push([stadiumName(parts[0].slice(2)), '']);
     else if (parts[0] === 'arab' || parts[0] === 'a') t.push(['ملاعب عربية', '#/stadiums/arab'], ...(parts[0] === 'a' ? [[NAT[parts[1]]?.land || '', '']] : []));
     else t.push(['ملاعب عالمية', `#/stadiums/w~${parts[1]}`], ...(parts[2] ? [['الدولة', '']] : []));
-  } else if (page === 'fun') t.push([{ quiz: 'بطل المحترفين', jokes: 'نكت', penalty: 'ضربات الجزاء', keeper: 'التصديات' }[arg] || '', '']);
+  } else if (page === 'fun') t.push([/^shootout/.test(arg) ? 'ليلة الترجيح' : { quiz: 'بطل المحترفين', jokes: 'نكت', penalty: 'ضربات الجزاء', keeper: 'التصديات' }[arg] || '', '']);
   return t;
 }
 function crumbs(page, arg) {
@@ -720,6 +721,11 @@ function adminBar(page, arg) {
   const links = [page in ADD && `<a class="btn" href="admin.html#add=${ADD[page]}">➕ أضف هنا</a>`, page === 'story' && `<a class="btn ghost" href="admin.html#fix=${encodeURIComponent(arg)}">✏️ صحّح أو أخفِ هذا الخبر</a>`].filter(Boolean);
   if (links.length) main.querySelector('.crumbs, .page, article, *')?.insertAdjacentHTML('afterend', `<p class="adminbar">${links.join(' ')}</p>`);
 }
+// لعبة ركلات الترجيح: ملفاتها لا تُطلب إلا عند فتح صفحتها
+function shootout(code) {
+  if (!$('#pk-css')) document.head.insertAdjacentHTML('beforeend', '<link id="pk-css" rel="stylesheet" href="penalty/penalty.css">');
+  import('./penalty/game.js').then(g => { const host = $('#shootout'); if (host) g.mount(host, code); }).catch(() => { const host = $('#shootout'); if (host) host.innerHTML = none('تعذر تحميل اللعبة. تحقق من الإنترنت ثم أعد فتح الصفحة.'); });
+}
 function render(keep) {
   const [, p = '', raw] = location.hash.split('?')[0].split('/'), page = pages[p] ? p : '', arg = raw && decodeURIComponent(raw);
   // لا نعيد رسم الصفحات الثابتة أثناء التحديث الآلي حتى لا يفقد الزائر مكانه
@@ -734,6 +740,7 @@ function render(keep) {
   mount(S.vote);
   adminBar(page, arg);
   cinema(main);
+  if (page === 'fun' && /^shootout/.test(arg || '')) shootout(arg.split('~')[1]);
   pos.forEach(([id, x]) => { const t = document.getElementById(id); if (t) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; } });
   menu(false);
   const at = { story: 'news', league: 'leagues', match: 'matches', passion: 'fans' }[page] || page;
