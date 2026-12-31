@@ -5,7 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "A: $(dig +short A yallahpro.com | sort | tr '\n' ' ')"
-          echo "AAAA: $(dig +short AAAA yallahpro.com | tr '\n' ' ')"
-          echo "WWW: $(dig +short CNAME www.yallahpro.com)"
-          echo "NS: $(dig +short NS yallahpro.com | tr '\n' ' ')"
+          for u in http://yallahpro.com/ https://yallahpro.com/ https://www.yallahpro.com/ https://code-with-amine.github.io/morrocanProo/; do
+            echo "RESULT $u $(curl -s -o /dev/null -m 30 -w '%{http_code} %{redirect_url}' $u) exit=$?"
+          done
