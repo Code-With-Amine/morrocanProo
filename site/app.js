@@ -315,6 +315,17 @@ ${block('الكرة العربية', '#/arab', 'المزيد', grid(arab))}
 ${block('الدوريات والبطولات', '#/leagues', 'كل الدوريات', `<div class="chips">${['ma', 'eg', 'sa', 'dz', 'tn', 'qa', 'ae', 'iq', 'eng', 'esp', 'ita', 'ger', 'fra'].filter(k => LGS[k]).map(k => `<a href="#/league/${k}">${esc(LGS[k][0])}</a>`).join('')}<a href="#/cups">البطولات العالمية</a></div>`)}
 ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوهات', `<div class="doors">${[['#/skills', 'مهارات النجوم', 'أجمل لقطات اللاعبين العرب'], ['#/tactics', 'تكتيك', 'الخطط وطرق اللعب مشروحة'], ['#/learn', 'أكاديمية كرة القدم', 'تمارين ودروس للناشئين'], ['#/fans', 'جماهير وشغف', 'الأهازيج والتيفو والتنقلات']].map(([h, t, d]) => `<a href="${h}"><b>${t}</b><span>${d}</span></a>`).join('')}</div>`)}`;
   },
+  live() {
+    loadDay(dayKey(Date.now()));
+    const today = dayKey(Date.now()), extra = S.dayEvents[today] || [], by = new Map(extra.map(m => [m.id, m]));
+    for (const m of S.tvAll) if (dayKey(m.date) === today || isLive(m)) by.set(m.id, { ...m, ...by.get(m.id), tv: m.tv, players: m.players });
+    const all = [...by.values()], now = all.filter(isLive), next = all.filter(m => !isLive(m) && m.state !== 'post' && !OFF[m.status] && +new Date(m.date) > Date.now()).filter(m => m.tv || strength(m.slug) < ORDER.length);
+    const ways = [['https://www.tod.tv', 'TOD', 'المنصة الرسمية لقنوات beIN'], ['https://snrtlive.ma', 'SNRT Live', 'القنوات المغربية، ومنها الرياضية'], ['https://thmanyah.com', 'ثمانية', 'ناقل الدوري السعودي']];
+    return `<div class="page"><h1>مباشر الآن</h1><p>النتائج تتحدث تلقائياً. اضغط على المباراة لمعرفة القنوات الناقلة.</p></div>
+${now.length ? leagueBlocks(now) : none('لا توجد مباراة جارية الآن.')}
+${next.length ? `<div class="head block"><h2>لاحقاً اليوم</h2><a href="#/matches/all">كل المباريات</a></div>${leagueBlocks(next)}` : ''}
+<div class="head block"><h2>أين تشاهد بشكل رسمي</h2></div><div class="doors">${ways.map(([h, t, d]) => `<a href="${h}" target="_blank" rel="noopener"><b>${t}</b><span>${d}</span></a>`).join('')}</div><p class="note">قد تحتاج المنصة إلى اشتراك، ويختلف توفرها حسب بلدك. الموقع لا يبث المباريات.</p>`;
+  },
   matches(arg) {
     if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة</h1><p>اختر ما تريد متابعته.</p></div><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many}</span></a>`).join('')}</div>`;
     if (arg !== 'all' && !/^n-/.test(arg)) return pages.match(arg);
@@ -547,7 +558,7 @@ ${Object.entries(m.pos).map(([cc, [x, y]]) => { const [dx, dy] = area === 'arab'
 }
 
 // ---------- مسار التنقل وزر الرجوع إلى الصفحة الأم ----------
-const TITLES = { search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
+const TITLES = { live: 'مباشر', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
 const EUROKEYS = ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den'];
 // سلسلة الصفحات الأم للمسار الحالي: [[العنوان، الرابط]…]
 function trail(page, arg = '') {
@@ -692,7 +703,7 @@ function adminBar(page, arg) {
 function render(keep) {
   const [, p = '', raw] = location.hash.split('?')[0].split('/'), page = pages[p] ? p : '', arg = raw && decodeURIComponent(raw);
   // لا نعيد رسم الصفحات الثابتة أثناء التحديث الآلي حتى لا يفقد الزائر مكانه
-  if (keep && (document.activeElement?.classList.contains('find') || !['', 'matches', 'match', 'guide'].includes(page))) return;
+  if (keep && (document.activeElement?.classList.contains('find') || !['', 'live', 'matches', 'match', 'guide'].includes(page))) return;
   const form = keep ? main.querySelector('form.contact') : null;
   const pos = keep ? [...main.querySelectorAll('.track')].map(t => [t.id, t.scrollLeft]) : [];
   main.innerHTML = crumbs(page, arg) + pages[page](arg);

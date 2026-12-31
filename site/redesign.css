@@ -95,3 +95,5 @@ h2{font-size:1.4rem}
 
 .cred,.cred li,.page+ul li{overflow-wrap:anywhere}
 #main ul,#main p{overflow-wrap:anywhere}
+
+.strip .livelink::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#FF3B57;margin-inline-end:6px}
