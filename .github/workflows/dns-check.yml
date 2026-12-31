@@ -1,0 +1,13 @@
+name: dns-check
+on: { push: { branches: [claude/dns-check] } }
+jobs:
+  dns:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for h in yallahpro.com www.yallahpro.com; do for ip in 185.199.108.153 185.199.109.153 185.199.110.153 185.199.111.153; do
+            echo "RESULT $h $ip $(curl -s -o /dev/null -m 20 --resolve $h:443:$ip -w '%{http_code} verify=%{ssl_verify_result}' https://$h/) $(echo | openssl s_client -connect $ip:443 -servername $h 2>/dev/null | openssl x509 -noout -subject -issuer -startdate -enddate | tr '\n' ' ')"
+          done; done
+          for r in 1.1.1.1 8.8.8.8 9.9.9.9; do echo "RESULT dns $r $(dig +short A yallahpro.com @$r | sort | tr '\n' ' ')"; done
+          echo "RESULT http $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://yallahpro.com/)"
+          curl -s https://yallahpro.com/ | grep -o 'http://[^"]*' | sort -u | sed 's/^/RESULT insecure /' || true
