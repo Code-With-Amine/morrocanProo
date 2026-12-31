@@ -5,7 +5,7 @@ const ADMIN_EMAIL = 'admin@arabpros.local';
 const SALT = '__SALT__';
 const PASSWORD_HASH = '__HASH__';
 
-const SITE = 'https://code-with-amine.github.io/morrocanProo/';
+const SITE = 'https://yallahpro.com/';
 const COMMENTS = ['date', 'article', 'name', 'text', 'visitor', 'id'];
 const USERS = ['name', 'visitor', 'date'];
 const SUGGEST = ['id', 'date', 'kind', 'status', 'name', 'cc', 'player', 'age', 'club', 'pos', 'category', 'title', 'text', 'video', 'visitor'];
