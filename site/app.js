@@ -5,7 +5,7 @@ import { LESSONS } from './extra-pages.js';
 import { regionPage, transfersPage, fansPage, tacticsPage, learnPage, funPage, tiles, WORLD, ARABWORLD, VOTE_CATS } from './sections-pages.js';
 import { TACTICS, ACADEMY } from './library.js';
 import { gameClick } from './games.js';
-import { playYt, clip } from './video.js';
+import { playYt, clip, videos } from './video.js';
 import { stadiumsPage, stadiumName, cinema } from './stadiums.js';
 import { skillsPage } from './skills.js';
 import { paged, commentsBox, mount, talentForm, fanForm } from './community.js';
@@ -63,6 +63,9 @@ async function pull() {
   const covers = await read('data/covers.json');
   if (Array.isArray(covers)) COVERS.splice(0, COVERS.length, ...covers);
   S.videos = await read('videos.json');
+  // بثوث رسمية من أصحاب الحقوق فقط: [{ "v": "معرف فيديو يوتيوب", "t": "العنوان", "until": "تاريخ الانتهاء" }]
+  const streams = await read('live-streams.json');
+  S.streams = Array.isArray(streams) ? streams : [];
   S.deals = { done: [], rumours: [], ...await read('transfers-hand.json') };
   if (!S.map) S.map = await fetch('map.json').then(r => r.json()).catch(() => null);
   if (m) { S.tvAll = m.events; S.matches = S.tvAll.filter(x => x.players.length || x.national || /^tsdb\.(ma|eg)$/.test(x.slug)); S.updated = m.updated; }
@@ -322,9 +325,10 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
     const all = [...by.values()], now = all.filter(isLive), next = all.filter(m => !isLive(m) && m.state !== 'post' && !OFF[m.status] && +new Date(m.date) > Date.now()).filter(m => m.tv || strength(m.slug) < ORDER.length);
     const ways = [['https://www.tod.tv', 'TOD', 'المنصة الرسمية لقنوات beIN'], ['https://snrtlive.ma', 'SNRT Live', 'القنوات المغربية، ومنها الرياضية'], ['https://thmanyah.com', 'ثمانية', 'ناقل الدوري السعودي']];
     return `<div class="page"><h1>مباشر الآن</h1><p>النتائج تتحدث تلقائياً. اضغط على المباراة لمعرفة القنوات الناقلة.</p></div>
+${videos((S.streams || []).filter(x => !x.until || +new Date(x.until) > Date.now()))}
 ${now.length ? leagueBlocks(now) : none('لا توجد مباراة جارية الآن.')}
 ${next.length ? `<div class="head block"><h2>لاحقاً اليوم</h2><a href="#/matches/all">كل المباريات</a></div>${leagueBlocks(next)}` : ''}
-<div class="head block"><h2>أين تشاهد بشكل رسمي</h2></div><div class="doors">${ways.map(([h, t, d]) => `<a href="${h}" target="_blank" rel="noopener"><b>${t}</b><span>${d}</span></a>`).join('')}</div><p class="note">قد تحتاج المنصة إلى اشتراك، ويختلف توفرها حسب بلدك. الموقع لا يبث المباريات.</p>`;
+<div class="head block"><h2>أين تشاهد بشكل رسمي</h2></div><div class="doors">${ways.map(([h, t, d]) => `<a href="${h}" target="_blank" rel="noopener"><b>${t}</b><span>${d}</span></a>`).join('')}</div><p class="note">قد تحتاج المنصة إلى اشتراك، ويختلف توفرها حسب بلدك. يعرض الموقع داخل صفحاته البث الرسمي الذي يسمح أصحابه بتضمينه فقط.</p>`;
   },
   matches(arg) {
     if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة</h1><p>اختر ما تريد متابعته.</p></div><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many}</span></a>`).join('')}</div>`;
