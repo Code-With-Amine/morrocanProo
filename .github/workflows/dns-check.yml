@@ -1,0 +1,11 @@
+name: dns-check
+on: { push: { branches: [claude/dns-check] } }
+jobs:
+  dns:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "A: $(dig +short A yallahpro.com | sort | tr '\n' ' ')"
+          echo "AAAA: $(dig +short AAAA yallahpro.com | tr '\n' ' ')"
+          echo "WWW: $(dig +short CNAME www.yallahpro.com)"
+          echo "NS: $(dig +short NS yallahpro.com | tr '\n' ' ')"
