@@ -9,6 +9,7 @@ import { arabLeagues, market } from './extra.mjs';
 import { official } from './official.mjs';
 import { updateRounds, arabMatches, mergeTables } from './fixtures.mjs';
 import { feedNews } from './feeds.mjs';
+import { WHO, cover, coverList } from './covers.mjs';
 import { squadTalents } from './talents.mjs';
 import { LGS, COMPS } from '../site/hub.js';
 import { STARS } from '../site/nats.js';
@@ -390,6 +391,11 @@ if (stale('marketAt', 168)) {
   } catch (e) { problems.push(`market: ${e.message}`); }
 }
 await save('matches.json', { updated: now.toISOString(), events: matches });
+// لا خبر بلا صورة لها علاقة بموضوعه
+await findPhotos(Object.values(WHO));
+const stadiums = JSON.parse(await readFile(new URL('../site/stadiums.json', import.meta.url), 'utf8'));
+for (const n of list) if (!n.pic?.f && !n.img && !n.video) n.pic = { f: cover(n, photos, stadiums) };
+await save('covers.json', coverList(stadiums));
 await save('articles.json', { updated: now.toISOString(), list });
 await save('names.json', names);
 await save('slugs.json', slugNames(meta.ids));

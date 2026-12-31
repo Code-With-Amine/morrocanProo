@@ -27,7 +27,7 @@ const CONT = { europe: 'أوروبا', asia: 'آسيا', africa: 'أفريقيا
 const CAT = { injury: 'إصابات', transfer: 'انتقالات', quote: 'تصريحات', goal: 'أهداف', general: 'أخبار عامة' };
 const POS = { G: 'حارس', D: 'مدافع', M: 'وسط', F: 'مهاجم' };
 
-const S = { videos: {}, at: 0, deals: { done: [], rumours: [] }, round: null, map: null, transfers: [], slugs: {}, dayEvents: {}, quiz: {}, passion: [], learn: [], fun: [], tvAll: [], wfans: [], talentPosts: [], vote: '', votes: null, newsNat: 'ma', matches: [], players: [], arabs: [], pros: [], who: 'all', countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
+const S = { handScorers: [], videos: {}, at: 0, deals: { done: [], rumours: [] }, round: null, map: null, transfers: [], slugs: {}, dayEvents: {}, quiz: {}, passion: [], learn: [], fun: [], tvAll: [], wfans: [], talentPosts: [], vote: '', votes: null, newsNat: 'ma', matches: [], players: [], arabs: [], pros: [], who: 'all', countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
 const ownItem = r => {
   const photo = /^https:\/\/\S+$/.test(r.photo || '') ? r.photo : null;
   return { id: `own-${r.id}`, title: r.title, text: r.text || '', section: r.section, league: r.league || null, nat: r.nat || null, cat: r.cat || 'general', date: r.date, age: +r.age || null, club: r.club || null,
@@ -52,12 +52,15 @@ async function pull() {
       const fix = new Map(own.fixes.map(f => [String(f.id), f]));
       n.list = n.list.filter(a => fix.get(String(a.id))?.hidden !== 'yes').map(a => { const f = fix.get(String(a.id)); return f ? { ...a, title: f.title || a.title, text: f.text || a.text } : a; });
     }
+    S.handScorers = own.scorers || [];
     for (const r of own.values) if (+r.value > 0) hand[r.player] = +r.value;
     if (n) n.list = [...n.list, ...(own.fans || []).map(f => ({ ...ownItem({ ...f, section: 'wfans', source: f.name }), id: `fan-${f.id}`, kind: f.category }))].sort((a, b) => b.date.localeCompare(a.date));
   }
   const hand2 = await read('talents-hand.json');
   Object.assign(TEAMS, await read('teams-ar.json'));
   Object.assign(CLUBS_AR, await read('teams-arab.json'));
+  const covers = await read('data/covers.json');
+  if (Array.isArray(covers)) COVERS.splice(0, COVERS.length, ...covers);
   S.videos = await read('videos.json');
   S.deals = { done: [], rumours: [], ...await read('transfers-hand.json') };
   if (!S.map) S.map = await fetch('map.json').then(r => r.json()).catch(() => null);
@@ -166,8 +169,11 @@ const row = m => `<tr id="m${esc(m.id)}" class="${isLive(m) ? 'on' : ''}"><td cl
 <td class="mt"><div class="when"><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span><span>${D.format(new Date(m.date))}${m.state === 'pre' ? '' : `، ${T.format(new Date(m.date))}`}</span></div>${score(m, m.home)}${score(m, m.away)}</td><td class="ch">${tv(m)}</td></tr>`;
 const ago = d => { const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? `قبل ${Math.max(1, Math.round(h * 60))} د` : h < 24 ? `قبل ${Math.round(h)} س` : DS.format(new Date(d)); };
 const hot = n => n.hot && Date.now() - new Date(n.date) < 6 * 36e5;
-const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.img || '') ? n.img : /^https:\/\//.test(n.logo || '') ? n.logo : 'img/icon-512.png';
-const picKind = n => n.pic?.f || n.img ? '' : 'crest-pic';
+const COVERS = [];
+// خبر بلا صورة (منشور يدوي مثلاً) يأخذ صورة ملعب، لا شعار الموقع
+const coverOf = n => COVERS[[...String(n.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COVERS.length];
+const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.img || '') ? n.img : COVERS.length ? file(coverOf(n), w) : 'img/pitch.svg';
+const picKind = n => n.pic?.f || n.img || COVERS.length ? '' : 'crest-pic';
 const href = n => `#/story/${encodeURIComponent(n.id)}`;
 const lead = t => { const p = String(t || '').split(/\n+/)[0]; return p.length > 180 ? `${p.slice(0, 180).replace(/\s+\S*$/, '')}…` : p; };
 function story(n, short) {
@@ -222,6 +228,12 @@ async function fixtures(slug) {
 function localFixtures(key) {
   const days = {}; for (const m of S.tvAll.filter(m => m.slug === `tsdb.${key}`)) (days[dayKey(m.date)] ||= []).push(m);
   return Object.values(days).map(l => `<h3 class="group-title">${D.format(new Date(l[0].date))}</h3><ol class="mlist">${l.map(m => matchRow(m)).join('')}</ol>`).join('') || none('لا توجد مباريات مبرمجة في هذه الأيام.');
+}
+// ما أدخله المدير يحل محل رقم المصدر لنفس اللاعب
+function scorersOf(key, wiki) {
+  const by = new Map((wiki?.scorers || []).map(s => [norm(s.name), s]));
+  for (const h of S.handScorers.filter(h => h.league === key)) by.set(norm(h.name), { ...by.get(norm(h.name)), name: h.name, team: h.team || by.get(norm(h.name))?.team || '', goals: +h.goals });
+  return [...by.values()].sort((a, b) => b.goals - a.goals);
 }
 const lmark = k => { const [n, slug] = LGS[k], b = !slug && S.arabData[k]?.badge; return b ? `<img src="${url(b)}" alt="" loading="lazy">` : mark(slug, n); };
 
@@ -282,7 +294,7 @@ function leagueBlocks(list, nat) {
 const pages = {
   ''() {
     const f = featured(), next = S.matches.filter(m => m !== f && !OFF[m.status] && (m.state !== 'post' || dayKey(m.date) === dayKey(Date.now()))).sort((a, b) => isLive(b) - isLive(a) || (a.state === 'post') - (b.state === 'post') || a.date.localeCompare(b.date)).slice(0, 12);
-    const mix = [...S.ma.slice(0, 4), ...S.pros.slice(0, 3), ...S.arab.slice(0, 2), ...S.world.slice(0, 4)].sort((a, b) => hot(b) - hot(a) || b.date.localeCompare(a.date));
+    const mix = variety();
     return `${mix.length ? carousel('news-car', 'آخر الساعة', '#/news', mix.map(slide)) : ''}
 ${f ? carousel('game-car', 'مباريات المحترفين العرب', '#/matches', [game(f, 1), ...next.map(m => game(m))]) : none('لا توجد مباريات مبرمجة للاعبين المغاربة في الأيام القادمة. تصفّح <a class="link" href="#/guide">دليل المحترفين</a>.')}
 <div class="cols"><section><div class="head"><h2>أخبار المحترفين العرب</h2><a href="#/news">كل الأخبار</a></div>${[...S.ma, ...S.pros].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 9).map(n => story(n)).join('') || none('لا توجد أخبار منشورة بعد.')}</section>
@@ -389,7 +401,8 @@ ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${es
     } else if (slug) {
       if (sec === 'scorers') show(boxId, espnScorers(slug).then(l => scorersHtml(l, teamAr)), 'لم تتوفر لائحة الهدافين.');
       else show(boxId, loadCup(slug).then(d => sec === 'teams' ? teamsHtml((d.table.children || []).flatMap(g => g.standings.entries.map(e => ({ name: teamAr(e.team.displayName), logo: e.team.logos?.[0]?.href }))).sort((a, b) => a.name.localeCompare(b.name))) : cupHtml(slug, d, S.open)), 'تعذر جلب ترتيب هذا الدوري.');
-    } else body = !wiki?.table ? none('لا يتوفر للموقع مصدر موثوق لنتائج هذا الدوري وترتيبه حالياً.') : `${sec === 'scorers' ? scorersHtml(wiki.scorers) : sec === 'teams' ? teamsHtml(wiki.table.map(t => ({ name: t.ar || t.name })).sort((a, b) => a.name.localeCompare(b.name))) : wikiTable(wiki)}`;
+    } else if (sec === 'scorers') { const l = scorersOf(key, wiki); body = l.length ? `${scorersHtml(l)}<p class="note">${S.handScorers.some(x => x.league === key) ? 'يتضمن تحديثاً يدوياً من إدارة الموقع. ' : ''}المصدر: ويكيبيديا، وقد تتأخر بجولة أو أكثر. آخر جلب: <bdi>${esc(String(wiki?.scorersAt || wiki?.at || '').slice(0, 10))}</bdi></p>` : none('لا تتوفر لائحة هدافين لهذا الدوري حالياً.'); }
+    else body = !wiki?.table ? none('لا يتوفر للموقع مصدر موثوق لنتائج هذا الدوري وترتيبه حالياً.') : `${sec === 'scorers' ? scorersHtml(wiki.scorers) : sec === 'teams' ? teamsHtml(wiki.table.map(t => ({ name: t.ar || t.name })).sort((a, b) => a.name.localeCompare(b.name))) : wikiTable(wiki)}`;
     const land = NAT[key] ? `#/arab/c-${key}~league` : ['eng', 'esp', 'ita', 'ger', 'fra', 'ned', 'bel', 'por', 'tur'].includes(key) ? `#/world/c-${key}~league` : '';
     return `<div class="pair"><a href="#/league/${key}~table" ${sec === 'cup' ? '' : 'aria-current="true"'}>${lmark(key)}<b>${esc(title)}</b></a>${cup ? `<a href="#/league/${key}~cup" ${sec === 'cup' ? 'aria-current="true"' : ''}>${mark(cup[0], cup[1])}<b>${esc(cup[1])}</b></a>` : ''}</div>
 <div class="tabs five">${tabs.map(([k, v]) => `<a href="#/league/${key}${k === 'fixtures' ? '' : `~${k}`}" ${k === sec ? 'aria-current="true"' : ''}>${v}</a>`).join('')}</div><div id="lg" data-k="${key}${sec}">${body}</div>${land ? `<p class="row"><a class="btn ghost" href="${land}">أخبار هذا الدوري</a></p>` : ''}`;
@@ -557,6 +570,14 @@ function crumbs(page, arg) {
 }
 
 // ---------- شريط الأخبار حسب القسم المفتوح ----------
+// شاشة العرض: خبر من كل بلد بالتناوب، ثم خبران عالميان
+const SHOW = ['ma', 'dz', 'tn', 'eg', 'sa', 'qa', 'ae', 'iq', 'ly'];
+function variety() {
+  const all = [...S.all].filter(n => !['moment', 'fans', 'wfans', 'talent'].includes(n.section)).sort((a, b) => b.date.localeCompare(a.date));
+  const by = SHOW.map(cc => all.filter(n => (n.cc || n.nat) === cc).slice(0, 2));
+  const round = i => by.map(l => l[i]).filter(Boolean);
+  return [...new Set([...round(0), ...S.world.slice(0, 2), ...round(1), ...S.world.slice(2, 4)])].slice(0, 18);
+}
 function tickerNews(page, arg = '') {
   const [first = ''] = arg.split('~'), base = S.all.filter(n => !['moment', 'fans', 'wfans', 'talent'].includes(n.section));
   const nat = /^n-/.test(first) ? first.slice(2) : ['market', 'talents'].includes(page) && NAT[first] ? first : '';
@@ -665,7 +686,7 @@ function render(keep) {
   if (five.length && tk.dataset.k !== k) { tk.dataset.k = k; const l = h => five.map(n => `<a ${h ? 'aria-hidden="true" tabindex="-1"' : ''} class="${hot(n) ? 'hot' : ''}" href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a>`).join(''); tk.innerHTML = `<b>${esc(label)}</b><div class="belt"><div class="run">${l()}${l(1)}</div></div>`; }
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
-  if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && !i.dataset.f) { i.dataset.f = 1; i.classList.add('crest-pic'); i.src = 'img/icon-512.png'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
+  if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && (i.dataset.f || 0) < 2) { const n = +(i.dataset.f || 0); i.dataset.f = n + 1; i.src = !n && COVERS.length ? file(coverOf({ id: i.src }), 330) : 'img/pitch.svg'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
 let path = location.hash.split('?')[0];
 addEventListener('hashchange', () => { const next = location.hash.split('?')[0]; if (next !== path) { S.cat = 'all'; S.jump = null; path = next; } render(); if (!/^#\/matches\/\d/.test(location.hash)) scrollTo(0, 0); });
 // ---------- الكاروسيل ----------

@@ -1,4 +1,4 @@
-import { SECTIONS, LEAGUE_NEWS } from './sections.js';
+import { SECTIONS, LEAGUE_NEWS, ARABL } from './sections.js';
 import { NATS } from './nats.js';
 // لوحة الإدارة: البريد وكلمة المرور يتحقق منهما سكريبت Google Sheet (الرابط في api.json)
 const app = document.querySelector('#app'), msg = document.querySelector('#msg');
@@ -61,6 +61,9 @@ function panel({ news, messages = [], stats, visits, pending, approved, comments
 ${dashboard(stats)}
 ${visitTable(visits)}
 ${review(pending, approved, comments)}
+<form class="draft scorer"><h2>تحديث هدافي دوري</h2><label>الدوري<select name="league">${options(Object.fromEntries(ARABL.map(l => [l[0], l[1]])), 'ma')}</select></label>
+<label>اسم اللاعب كما يظهر في اللائحة<input type="text" name="name" required maxlength="60"></label><label>الفريق<input type="text" name="team" maxlength="60"></label>
+<label>عدد الأهداف (0 للحذف)<input type="number" name="goals" required min="0" max="99"></label><div class="row"><button class="go">حفظ</button></div></form>
 <form class="draft value"><h2>تحديث قيمة لاعب في البورصة</h2><label>اسم اللاعب بالإنجليزية كما في Transfermarkt<input type="text" name="player" required dir="ltr"></label>
 <label>القيمة باليورو<input type="number" name="value" required min="1000" step="1000" dir="ltr"></label><div class="row"><button class="go">حفظ</button></div></form>
 <h2>رسائل الزوار (${messages.length})</h2>${messages.map(m => `<div class="draft"><b>${esc(m.name)}</b><small>${esc(m.reply)}</small><p>${esc(m.message)}</p></div>`).join('') || '<p class="empty">لا توجد رسائل.</p>'}
@@ -86,6 +89,7 @@ app.addEventListener('submit', async e => {
   const f = Object.fromEntries(new FormData(e.target)), b = e.target.querySelector('button');
   if (e.target.classList.contains('gate')) { who = f; run(b, { action: 'list' }, ''); }
   else if (e.target.classList.contains('fix')) run(b, { action: 'fix', id: e.target.dataset.id, ...f }, 'حُفظ التصحيح. يظهر في الموقع عند تحديث الصفحة.');
+  else if (e.target.classList.contains('scorer')) run(b, { action: 'scorer', ...f }, 'حُفظ. يظهر في صفحة الهدافين عند تحديث الموقع.');
   else if (e.target.classList.contains('value')) run(b, { action: 'value', ...f }, 'حُفظت القيمة.');
   else {
     const file = f.file; delete f.file;

@@ -11,6 +11,7 @@ const USERS = ['name', 'visitor', 'date'];
 const SUGGEST = ['id', 'date', 'kind', 'status', 'name', 'cc', 'player', 'age', 'club', 'pos', 'category', 'title', 'text', 'video', 'visitor'];
 const ARCHIVE = ['id', 'date', 'section', 'title', 'text', 'source'];
 const FIXES = ['id', 'title', 'text', 'hidden', 'date'];
+const SCORERS = ['league', 'name', 'team', 'goals', 'date'];
 const NEWS = ['section', 'title', 'text', 'photo', 'video', 'league', 'source', 'date', 'published', 'id', 'nat', 'cat', 'age', 'club'];
 
 function setup() {
@@ -172,7 +173,7 @@ function doGet(e) {
   const p = e.parameter;
   if (p.q === 'news') {
     const ok = approved_();
-    return json_({ news: rows_('News', NEWS).filter(r => r.title && r.published === 'yes').slice(-1000), fixes: rows_('Fixes', FIXES).filter(r => r.id), values: rows_('Values', ['player', 'value']), talents: ok.filter(x => x.kind === 'talent'), fans: ok.filter(x => x.kind === 'fan') });
+    return json_({ news: rows_('News', NEWS).filter(r => r.title && r.published === 'yes').slice(-1000), fixes: rows_('Fixes', FIXES).filter(r => r.id), scorers: rows_('Scorers', SCORERS).filter(r => r.name), values: rows_('Values', ['player', 'value']), talents: ok.filter(x => x.kind === 'talent'), fans: ok.filter(x => x.kind === 'fan') });
   }
   if (p.q === 'comments') return json_({ comments: rows_('Comments', COMMENTS).filter(r => r.article === p.article).slice(-200).map(r => ({ name: r.name, text: r.text, date: r.date })) });
   const week = p.week || '', club = p.club || '';
@@ -239,6 +240,13 @@ function doPost(e) {
       if (p.file) { p.photo = savePhoto_(p.file); delete p.file; }
       const row = Object.assign({}, p, { id: Utilities.getUuid(), date: new Date().toISOString(), published: 'yes' });
       news.appendRow(NEWS.map(k => safe_(row[k])));
+    } else if (q.action === 'scorer') {
+      // هدافو البطولات: 0 هدف يحذف اللاعب من التعديلات
+      const name = String(q.name || '').trim(), league = String(q.league || ''), goals = Number(q.goals);
+      if (!name || !league || !(goals >= 0)) return json_({ ok: false, error: 'الدوري واسم اللاعب وعدد الأهداف مطلوبة' });
+      const sheet = tab_('Scorers', SCORERS), rows = sheet.getDataRange().getDisplayValues();
+      for (let i = rows.length - 1; i > 0; i--) if (rows[i][0] === league && rows[i][1] === safe_(name)) sheet.deleteRow(i + 1);
+      if (goals > 0) sheet.appendRow([league, name, q.team, goals, new Date().toISOString()].map(safe_));
     } else if (q.action === 'fix' || q.action === 'unfix') {
       // تصحيح أو إخفاء أي خبر في الموقع، حتى الأخبار الآلية
       const id = String(q.id || '').trim();
