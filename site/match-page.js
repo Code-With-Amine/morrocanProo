@@ -37,7 +37,7 @@ async function load(m) {
     c.at = Date.now();
     try { const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${m.slug || 'all'}/summary?event=${m.id}`); if (!r.ok) throw 0; c.data = fromEspn(await r.json()); } catch { c.data ||= {}; }
   }
-  const box = document.querySelector('#mpbox'); if (box?.dataset.id === String(m.id)) { const keep = box.querySelector('.mpbody')?.dataset.tab; box.innerHTML = inner(m, keep); }
+  const box = document.querySelector('#mpbox'); if (box?.dataset.id === String(m.id)) { const keep = chosen[m.id] || box.querySelector('.mpbody')?.dataset.tab; box.innerHTML = inner(m, keep); }
 }
 
 // ---------- التقييم: رقم محسوب عندنا من الإحصائيات المنشورة، ونقول ذلك للقارئ ----------
@@ -103,7 +103,10 @@ function inner(m, tab) {
   return `<div class="mptabs" role="tablist">${t.map(([k, n]) => `<button type="button" role="tab" data-mp="${k}" aria-selected="${k === on}">${n}</button>`).join('')}</div><div class="mpbody" role="tabpanel" data-tab="${on}">${body}${d?.src && on !== 'tv' && (d.home || d.stats?.length || d.events) ? `<p class="note">مصدر الأرقام: ${esc(d.src)}.</p>` : ''}</div>${d && !arabMatch(m) && !d.home && m.state === 'post' ? '<p class="note">لم ينشر المصدر تشكيلة أو إحصائيات لهذه المباراة.</p>' : ''}`;
 }
 let chosen = {};
-export function matchTabs(m) {
+addEventListener('hashchange', () => { chosen = {}; });
+export function matchTabs(m, want) {
+  // الوصول من زر الإحصائيات يفتح تبويبها
+  if (want && !chosen[m.id]) chosen = { [m.id]: want };
   setTimeout(() => load(m));
   return `<div id="mpbox" data-id="${esc(m.id)}">${inner(m, chosen[m.id])}</div>`;
 }

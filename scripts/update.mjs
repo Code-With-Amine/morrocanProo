@@ -7,6 +7,7 @@ import { autoNews } from './autonews.mjs';
 import { newsItems } from './sheet.mjs';
 import { arabLeagues, market, marketPros } from './extra.mjs';
 import { kooora } from './kooora.mjs';
+import { matchStats } from './matchstats.mjs';
 import { unvideo, empty as hollow, status, dedupe, enricher, standings } from './context.mjs';
 import { arabicNames as squadNames, squads as nationalSquads, mergePros, nameKey, clubKey } from './pros.mjs';
 import { official } from './official.mjs';
@@ -435,6 +436,7 @@ if (stale('marketAt', 168) || (!pros.market.length && stale('marketTry', 12))) {
   } catch (e) { problems.push(`market: ${e.message}`); }
 }
 await save('matches.json', { updated: now.toISOString(), events: matches });
+await save('stats.json', await matchStats({ old: await load('stats.json', {}), matches, games: await load('arabgames.json', {}), now, problems }));
 // سياسة الصور (scripts/images.mjs): صورة الشخص موضوع الخبر، وإلا رسم أصلي بدل صورة عامة
 const stadiums = JSON.parse(await readFile(new URL('../site/stadiums.json', import.meta.url), 'utf8')), gallery = await load('gallery.json', {});
 { const today = now.toISOString().slice(0, 10).replace(/-/g, '');
