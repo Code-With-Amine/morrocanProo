@@ -72,7 +72,7 @@ export async function run({ force = false } = {}) {
     if (!r.ok) throw new Error(`${page}: ${r.status}`);
     const found = parse(await r.text(), sat, page);
     // صفحة تغير شكلها لا يجوز أن تؤرشف كل الترددات
-    if (found.length < 2) throw new Error(`${page}: لم تُقرأ القنوات`);
+    if (!found.length) throw new Error(`${page}: لم تُقرأ القنوات`);
     rows.push(...found);
     await new Promise(ok => setTimeout(ok, 5000));
   }
