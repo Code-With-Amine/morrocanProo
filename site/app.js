@@ -10,6 +10,7 @@ import { scene, sceneCredit } from './scenes.js';
 import { SCENES } from './scenes-list.js';
 import { setup, livePage, watchPage, refreshWatch, watchTitle, watchLink, wire } from './live-page.js';
 import { matchTabs, mpClick, wireMatch, rightsLine } from './match-page.js';
+import { photosPage, strip as photoStrip, kindName } from './photos-page.js';
 import { playerPage, playerHref } from './player-page.js';
 import { stadiumsPage, stadiumName, cinema } from './stadiums.js';
 import { skillsPage } from './skills.js';
@@ -386,7 +387,8 @@ ${list.length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جا�
     loadDay(dayKey(m.date));
     return `<div class="matchpage"><div class="when">${league(m.slug, m.league)}<span>${D.format(new Date(m.date))}</span></div><ol class="mlist">${matchRow({ ...m, details: ev?.details }, '', true)}</ol>${watchLink(m.id)}${m.venue ? `<p class="note">الملعب: <bdi>${esc(m.venue)}</bdi></p>` : ''}${matchTabs({ ...m, slug: m.slug || ev?.slug || '' })}</div>`;
   },
-  player: id => playerPage(id, { ...ctx(), byId, natOf, face, file, clubName, land, D, T, matchRow, ncard, POS, commentsBox }),
+  photos: a => photosPage(a, { ...ctx(), file, D, paged, redraw: () => { if (/^#\/photos/.test(location.hash)) render(); } }),
+  player: id => playerPage(id, { photos: id => photoStrip(id, { ...ctx(), file, D, redraw: () => { if (location.hash.startsWith('#/player')) render(); } }), ...ctx(), byId, natOf, face, file, clubName, land, D, T, matchRow, ncard, POS, commentsBox }),
   guide(arg) {
     const all_ = [...S.players, ...S.arabs];
     if (!arg) return `<div class="page"><h1>دليل المحترفين العرب</h1><p>${all_.length} لاعباً من ${NATS.filter(([c]) => prosOf(c).length).length} بلداً يلعبون خارج بلدانهم. ابحث بالاسم أو النادي، أو اختر الجنسية.</p></div>
@@ -426,7 +428,7 @@ ${list.length < 5 && stars.length ? `<h2>أبرز المحترفين ${esc(NAT[w
     const n = S.all.find(n => String(n.id) === id); if (!n) return none('هذا الخبر غير موجود. <a class="link" href="#/">العودة إلى الرئيسية</a>');
     const r = related(n, S.all), more = (title, l) => l.length ? `<section class="block"><div class="head"><h2>${title}</h2></div><div class="grid">${l.map(x => ncard(x)).join('')}</div></section>` : '';
     // من في الصورة وسنتها ومصورها، ورابط الرخصة كما تشترط رخص المشاع الإبداعي
-    const credit = p => `<figcaption>${[p.who && `<bdi>${esc(p.who)}</bdi>${p.y ? `، ${p.y}` : ''}`, p.place && 'صورة للملعب من الأرشيف', p.by && `تصوير <bdi>${esc(p.by)}</bdi>`].filter(Boolean).map(t => `${t}. `).join('')}<a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.f.replace(/ /g, '_'))}" target="_blank" rel="noopener">ويكيميديا كومنز (المؤلف والرخصة)</a></figcaption>`;
+    const credit = p => `<figcaption>${[p.who && `<bdi>${esc(p.who)}</bdi>${p.y ? `، ${p.y}` : ''}`, p.place && 'صورة للملعب من الأرشيف', kindName(p.k), p.by && `تصوير <bdi>${esc(p.by)}</bdi>`].filter(Boolean).map(t => `${t}. `).join('')}<a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.f.replace(/ /g, '_'))}" target="_blank" rel="noopener">${p.lic ? `ويكيميديا كومنز، رخصة <bdi>${esc(p.lic)}</bdi>` : 'ويكيميديا كومنز (المؤلف والرخصة)'}</a>${p.q ? ` <a class="link" href="#/photos/${p.q}">صور أخرى له</a>` : ''}</figcaption>`;
     return `<article class="story"><span class="tag">${tag(n)}</span>${stamp(n)}<h1>${esc(n.title)}</h1><div class="by"><time datetime="${esc(n.date)}">${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</time>${n.sources?.length ? `<span>المصدر: ${esc(n.sources[0].name)}</span>` : ''}${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
 ${shareBar(n)}
 ${/^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="${esc(n.title)}" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img class="pic" ${mine(n)} src="${esc(file(n.pic.f, 960))}" alt="${esc(n.pic.who || n.title)}" referrerpolicy="no-referrer">${credit(n.pic)}</figure>` : `<figure><img class="pic" src="${esc(scene(n, 960))}" alt=""><figcaption>${sceneCredit(n)}</figcaption></figure>`}
@@ -614,7 +616,7 @@ ${Object.entries(m.pos).map(([cc, [x, y]]) => { const [dx, dy] = area === 'arab'
 }
 
 // ---------- مسار التنقل وزر الرجوع إلى الصفحة الأم ----------
-const TITLES = { live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
+const TITLES = { photos: 'أرشيف الصور', live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
 const EUROKEYS = ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den'];
 // سلسلة الصفحات الأم للمسار الحالي: [[العنوان، الرابط]…]
 function trail(page, arg = '') {
@@ -626,6 +628,7 @@ function trail(page, arg = '') {
   t.push(root(page));
   if (!arg) return t;
   const parts = arg.split('~');
+  if (page === 'photos') return t;
   if (page === 'matches') t.push([arg === 'all' ? 'كل المباريات' : NAT[arg.slice(2)]?.many || '', '']);
   else if (page === 'news') { if (arg.startsWith('n-')) t.push(['العرب', '#/news/arab'], [NAT[arg.slice(2)]?.many || '', '']); else t.push([arg === 'world' ? 'العالميون' : 'العرب', '']); }
   else if (page === 'world' || page === 'arab') {

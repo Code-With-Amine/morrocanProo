@@ -192,3 +192,14 @@ h2{font-size:1.4rem}
 .hub.photo{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-rows:168px;height:auto;gap:12px;width:100%}@media(max-width:560px){.hub.photo{grid-template-columns:1fr 1fr}}.hub.photo a{position:relative;align-content:end;justify-items:start;text-align:start;min-height:168px;padding:14px;border:0;overflow:hidden;color:#fff;isolation:isolate;background:var(--night)}.hub.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.hub.photo a::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,rgba(20,6,50,.92),rgba(20,6,50,.1) 75%)}.hub.photo small{color:#E4D8FF}.hub.photo a:hover img{opacity:.85}
 .banner{width:100%;aspect-ratio:21/9;object-fit:cover;border-radius:16px;margin-bottom:14px;background:var(--night)}
 .matchpage{grid-template-columns:minmax(0,1fr)}.matchpage #mpbox,.mpbody{min-width:0}.mpours dl{grid-template-columns:repeat(5,1fr);gap:4px}.mpours dt{font-size:.7rem}
+
+/* أرشيف الصور */
+.tabs.shelf{display:flex;grid:none}
+.albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:14px}
+.album{display:grid;gap:2px;color:inherit;min-width:0}.album img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 18%;border-radius:14px;background:var(--line)}
+.album b{margin-top:6px;line-height:1.35}.album small{color:var(--soft)}.album:hover b{color:var(--violet)}
+.wall{columns:3 240px;column-gap:14px;margin-top:14px}.wall.few{columns:4 150px}
+.wall .shot{break-inside:avoid;margin:0 0 18px;max-height:none;width:100%}.wall .shot button{display:block;width:100%;padding:0;border:0;background:var(--line);border-radius:14px;overflow:hidden;cursor:zoom-in}
+.wall .shot img{display:block;width:100%;height:auto}.wall figcaption,.zoom figcaption{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:.9rem;line-height:1.5}.wall figcaption small,.zoom figcaption small{flex-basis:100%;color:var(--soft);overflow-wrap:anywhere}
+.zoom{border:0;border-radius:18px;padding:14px;max-width:min(96vw,1100px);max-height:94vh;background:var(--card,#fff);color:inherit}.zoom::backdrop{background:#12052ee0}.zoom img{display:block;max-width:100%;max-height:74vh;margin:0 auto;border-radius:10px}
+.zoom .x{position:absolute;inset-block-start:20px;inset-inline-start:20px;width:44px;height:44px;border:0;border-radius:50%;background:#1d0a45;color:#fff;font-size:1.1rem;cursor:pointer}

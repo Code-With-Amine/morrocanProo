@@ -20,7 +20,7 @@ ${nums.length ? `<dl class="pnums">${nums.map(([k, v]) => `<div><dt>${k}</dt><dd
 <dl class="pfacts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
 ${moves.length ? `<p>آخر انتقال: من <bdi>${esc(moves[0].from)}</bdi> إلى <bdi>${esc(moves[0].to)}</bdi>، ${c.DS.format(new Date(moves[0].date))}.</p>` : ''}
 <p class="note">المصدر: ${SRC[p.src] || esc(p.src || '')}${p.at ? `، تحديث <bdi>${esc(p.at)}</bdi>` : S.prosAt ? `، تحديث <bdi>${esc(String(S.prosAt).slice(0, 10))}</bdi>` : ''}.${p.apps == null ? ' إحصائيات هذا الدوري غير متوفرة في مصادرنا، فلا نعرض أرقاماً تقديرية.' : ''}${p.photo ? ` الصورة: <a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.photo.replace(/ /g, '_'))}" target="_blank" rel="noopener">ويكيميديا كومنز</a>.` : ''}</p></article>
-${sec('مبارياته القادمة', next.length ? `<ol class="mlist">${next.map(m => c.matchRow(m)).join('')}</ol>` : '')}${sec('آخر مباريات فريقه', past.length ? `<ol class="mlist">${past.map(m => c.matchRow(m)).join('')}</ol>` : '')}
+${c.photos?.(p.id) || ''}${sec('مبارياته القادمة', next.length ? `<ol class="mlist">${next.map(m => c.matchRow(m)).join('')}</ol>` : '')}${sec('آخر مباريات فريقه', past.length ? `<ol class="mlist">${past.map(m => c.matchRow(m)).join('')}</ol>` : '')}
 ${sec('أخباره', news.length ? `<div class="grid">${news.map(n => c.ncard(n)).join('')}</div>` : '')}
 ${sec('عرب معه في الفريق', mates.length ? `<div class="chips">${mates.map(x => `<a href="${playerHref(x)}"><bdi>${esc(x.ar || x.name)}</bdi></a>`).join('')}</div>` : '')}${c.commentsBox(`player:${p.id}`)}`;
 }
