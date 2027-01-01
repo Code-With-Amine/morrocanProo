@@ -43,3 +43,8 @@ export const AR_TEAMS = {
 "Bodo/Glimt": "بودو غليمت", "Sabah FK": "صباح", "Shakhtar Donetsk": "شاختار دونيتسك", "Slavia Prague": "سلافيا براغ", "Slovan Bratislava": "سلوفان براتيسلافا", "Viking FK": "فايكينغ", "Ararat-Armenia": "أرارات أرمينيا", "Dinamo Zagreb": "دينامو زغرب", "Ferencvaros": "فرينتسفاروش", "Hapoel Be'er": "هبوعيل بئر السبع", "Jagiellonia Bialystok": "ياغيلونيا", "Lech Poznan": "ليخ بوزنان", "Levski Sofia": "ليفسكي صوفيا", "Lillestrom": "ليلستروم", "NK Celje": "تسيليه", "Sparta Prague": "سبارتا براغ", "Viktoria Plzen": "فيكتوريا بلزن",
 "Atlas": "أطلس", "Pachuca": "باتشوكا", "Tijuana": "تيخوانا", "Botafogo": "بوتافوغو", "Columbus Crew": "كولومبوس كرو", "FC Cincinnati": "سينسيناتي", "Qingdao Hainiu": "تشينغداو هاينيو", "NorthEast United FC": "نورث إيست يونايتد", "Morocco": "المغرب"
 };
+
+// ترجمات آلية صُححت باليد. منفصلة عن AR_NAMES لأن وجود الاسم هناك يعني أنه مغربي
+export const AR_FIX = {
+  "Rafiki Said": "رفيقي سعيد", "Can Moustfa": "جان مصطفى", "D'Mani Mellor": "ديماني ميلور", "Amir Sayoud": "أمير سعيود", "Hannibal Mejbri": "حنبعل المجبري", "Karim Zedadka": "كريم زدادكة", "Emile Dorval": "إميل دورفال", "Mohammad Al Sheikh": "محمد الشيخ", "Mohamad Al Sheikh": "محمد الشيخ", "Youssouf M'Changama": "يوسف مشانغاما", "El Fardou Ben Nabouhane": "الفردو بن نبوهان",
+};

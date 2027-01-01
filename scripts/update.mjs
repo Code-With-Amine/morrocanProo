@@ -16,7 +16,7 @@ import { illustrate, VERSION } from './images.mjs';
 import { squadTalents } from './talents.mjs';
 import { LGS, COMPS } from '../site/hub.js';
 import { STARS } from '../site/nats.js';
-import { AR_NAMES, AR_TEAMS } from '../config/names.mjs';
+import { AR_NAMES, AR_TEAMS, AR_FIX } from '../config/names.mjs';
 
 const DIR = process.env.DATA_DIR || 'site/data';
 const FORCE = process.env.FULL === '1';
@@ -67,7 +67,7 @@ async function arabicNames(list) {
   (await translate(todo, 'en')).forEach((t, i) => { if (t) names[todo[i]] = t; });
 }
 const wikiNames = {}; // أسماء لاعبي المنتخبات كما في ويكيبيديا العربية
-const ar = n => AR_NAMES[n] || AR_TEAMS[n] || wikiNames[n] || names[n] || n;
+const ar = n => AR_NAMES[n] || AR_FIX[n] || AR_TEAMS[n] || wikiNames[n] || names[n] || n;
 
 // ---------- اللاعبون (مرة كل صباح) ----------
 const ARAB_NAT = [['^algeria', 'dz'], ['^egypt', 'eg'], ['^tunisia', 'tn'], ['^saudi', 'sa'], ['^qatar', 'qa'], ['united arab emirates', 'ae'], ['^iraq', 'iq'], ['^jordan$', 'jo'], ['^syria', 'sy'], ['^lebanon', 'lb'],

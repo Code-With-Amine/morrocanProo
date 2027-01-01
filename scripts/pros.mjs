@@ -34,7 +34,7 @@ function fields(t) {
 export function parseSquad(text, cc, now = new Date()) {
   const seen = new Map();
   for (const t of templates(text, /\{\{\s*nat fs (?:g |r )?player/gi)) {
-    const f = fields(t), name = plain(f.name || '').replace(/\s*\(.*?\)/g, ''), team = plain(f.club || ''), land = ISO[(f.clubnat || '').trim().toUpperCase()];
+    const f = fields(t), name = bare(plain(f.name || '').replace(/\s*\(.*?\)/g, '')), team = plain(f.club || ''), land = ISO[(f.clubnat || '').trim().toUpperCase()];
     if (!name || !team || !land || /unattached|free agent|without club/i.test(team)) continue;
     const b = (f.age || '').match(/(\d{4})\|\s*(\d{1,2})\|\s*(\d{1,2})/), born = b ? `${b[1]}-${b[2].padStart(2, '0')}-${b[3].padStart(2, '0')}` : '';
     const page = (f.name || '').match(/\[\[([^\]|#]+)/)?.[1]?.trim() || '';
@@ -76,11 +76,17 @@ export async function arabicNames(squads, { problems = [] } = {}) {
   } catch (e) { problems.push(`أسماء المنتخبات: ${e.message}، نكمل في التحديث القادم`); break; }
   for (const p of people) if (ar[p.page] != null && p.ar == null) p.ar = ar[p.page];
 }
-const sameMan = (a, b) => key(a.name) === key(b.name) || (norm(a.name).split(' ').pop() === norm(b.name).split(' ').pop() && norm(a.name)[0] === norm(b.name)[0] && a.age && b.age && Math.abs(a.age - b.age) <= 1 && norm(a.team).split(' ').some(w => w.length > 3 && norm(b.team).split(' ').includes(w)));
+// رموز ويكيبيديا بعد الاسم: مصاب، اعتزل دولياً، منسحب…
+const bare = n => String(n).replace(/\s+(?:INJ|RET|WD|SUS|PRE|COV|OTH|PER|QUA|ILL)\b.*$/, '');
+// الاسم الواحد يُكتب بأكثر من صورة: Al-Tamari وAl-Taamari، Jussef وYussef
+const gap = (a, b) => { let r = [...b].map((_, i) => i + 1); r.unshift(0); for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(r[j] + 1, n[j - 1] + 1, r[j - 1] + (a[i - 1] !== b[j - 1])); r = n; } return r[b.length]; };
+const near = (a, b) => { const x = norm(a.name).replace(/ /g, ''), y = norm(b.name).replace(/ /g, ''); return x.length > 7 && y.length > 7 && a.age && b.age && Math.abs(a.age - b.age) <= 1 && norm(a.name).split(' ').pop()[0] === norm(b.name).split(' ').pop()[0] && gap(x, y) <= 2; };
+const sameMan = (a, b) => key(a.name) === key(b.name) || near(a, b) || (norm(a.name).split(' ').pop() === norm(b.name).split(' ').pop() && norm(a.name)[0] === norm(b.name)[0] && a.age && b.age && Math.abs(a.age - b.age) <= 1 && norm(a.team).split(' ').some(w => w.length > 3 && norm(b.team).split(' ').includes(w)));
 // يضيف الناقصين، ويكمل بيانات الموجودين دون أن يمس أرقام ESPN
 export function mergePros(list, extra, src, at) {
   let added = 0; const out = [...list];
-  for (const x of extra) {
+  for (const raw of extra) {
+    const x = { ...raw, name: bare(raw.name) };
     const old = out.find(p => (p.nat || 'ma') === x.nat && sameMan(p, x));
     if (old) { if (x.caps != null) Object.assign(old, { caps: x.caps, ngoals: x.ngoals }); old.age ||= x.age; old.born ||= x.born; old.pos ||= x.pos; old.cm ||= x.cm || null; continue; }
     if (x.land === x.nat) continue; // يلعب في بلده
