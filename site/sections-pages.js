@@ -4,7 +4,6 @@ import { WARMUP, TOPICS, JOKES } from './library-more.js';
 import { CLUBS } from './clubs.js';
 import { videos, clip } from './video.js';
 import { paged, commentsBox, talentForm, fanForm } from './community.js';
-import { gameHtml } from './games.js';
 import { NATS, NAT } from './nats.js';
 import { topic } from './scenes.js';
 
@@ -127,12 +126,12 @@ export function bank(S, ar = v => v) {
     ...(POS[p.pos] ? [() => q(`ما مركز ${n}؟`, POS[p.pos], Object.values(POS))] : []), ...(p.league ? [() => q(`في أي دوري يلعب ${n}؟`, p.league, leagues)] : [])]; })];
 }
 export function funPage(arg, x) {
-  if (!arg) return head('تسلية وترفيه') + tiles([['#/fun/shootout', '@goal:0', 'ليلة الترجيح', 'سدد وتصدَّ، ضد الكمبيوتر أو صديقك'], ['#/fun/quiz', '@cup:0', 'بطل المحترفين', 'عشرون سؤالاً'], ['#/fun/jokes', '@fans:4', 'نكت رياضية'], ['#/fun/penalty', '@ball:0', 'ضربات الجزاء'], ['#/fun/keeper', '@keeper:0', 'تصديات الحارس']]);
+  if (!arg) return head('تسلية وترفيه') + tiles([['#/fun/shootout', '@goal:0', 'ليلة الترجيح', 'سدد وتصدَّ، ضد الكمبيوتر أو صديقك'], ['#/fun/quiz', '@cup:0', 'بطل المحترفين', 'عشرون سؤالاً'], ['#/fun/jokes', '@fans:4', 'نكت رياضية']]);
   if (arg === 'jokes') return head('نكت رياضية', 'اضغط على البطاقة لترى الخاتمة.') + paged(JOKES, 10, (part, from) => `<div class="jokes">${part.map(([q, a], k) => { const i = from + k; return `<details data-id="joke-${i}" ${x.S.open.has(`joke-${i}`) ? 'open' : ''}><summary><span>${['😂', '🤣', '😅', '😆'][i % 4]}</span>${q}</summary><p>${a}</p></details>`; }).join('')}</div>`);
   // اللعبة الكاملة في مجلد penalty، وتُحمّل عند فتح صفحتها فقط
+  // روابط اللعبتين المحذوفتين القديمة تفتح ليلة الترجيح
+  if (/^(penalty|keeper)$/.test(arg)) { location.replace('#/fun/shootout'); return ''; }
   if (/^shootout/.test(arg)) return head('ليلة الترجيح', 'ركلات ترجيح حقيقية: أنت المسدد وأنت الحارس.') + '<div id="shootout"><p class="empty">جارٍ تجهيز الملعب…</p></div>';
-  if (arg === 'penalty') return head('ضربات الجزاء', 'اضغط على الزاوية التي تريد التسديد نحوها.') + gameHtml('pk');
-  if (arg === 'keeper') return head('تصديات الحارس', 'بعد التسديدة اضغط بسرعة على مكان الكرة.') + gameHtml('gk');
   const S = x.S;
   if (!S.round) { const all = bank(S, x.teamAr); S.bankSize = all.length; S.round = shuffle(all).slice(0, 20).map(v => typeof v === 'function' ? v() : v); S.quiz = {}; S.at = 0; }
   const done = Object.keys(S.quiz).length, score = Object.entries(S.quiz).filter(([i, a]) => S.round[i][2] === a).length, i = S.at;

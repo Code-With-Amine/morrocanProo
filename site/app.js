@@ -4,7 +4,6 @@ import { EURO, ARABL, LEAGUE_NEWS } from './sections.js';
 import { LESSONS } from './extra-pages.js';
 import { regionPage, transfersPage, fansPage, tacticsPage, learnPage, funPage, tiles, WORLD, ARABWORLD, VOTE_CATS } from './sections-pages.js';
 import { TACTICS, ACADEMY } from './library.js';
-import { gameClick } from './games.js';
 import { playYt, clip, videos } from './video.js';
 import { scene, sceneCredit } from './scenes.js';
 import { SCENES } from './scenes-list.js';
@@ -653,7 +652,7 @@ function trail(page, arg = '') {
     if (parts[0].startsWith('s-')) t.push([stadiumName(parts[0].slice(2)), '']);
     else if (parts[0] === 'arab' || parts[0] === 'a') t.push(['ملاعب عربية', '#/stadiums/arab'], ...(parts[0] === 'a' ? [[NAT[parts[1]]?.land || '', '']] : []));
     else t.push(['ملاعب عالمية', `#/stadiums/w~${parts[1]}`], ...(parts[2] ? [['الدولة', '']] : []));
-  } else if (page === 'fun') t.push([/^shootout/.test(arg) ? 'ليلة الترجيح' : { quiz: 'بطل المحترفين', jokes: 'نكت', penalty: 'ضربات الجزاء', keeper: 'التصديات' }[arg] || '', '']);
+  } else if (page === 'fun') t.push([/^shootout/.test(arg) ? 'ليلة الترجيح' : { quiz: 'بطل المحترفين', jokes: 'نكت' }[arg] || '', '']);
   return t;
 }
 function crumbs(page, arg) {
@@ -835,7 +834,6 @@ main.addEventListener('click', e => {
   if ('next' in b.dataset) { S.at++; return render(); }
   if (b.dataset.q != null) { S.quiz[b.dataset.q] = +b.dataset.a; const y = scrollY; render(); return scrollTo(0, y); }
   if ('again' in b.dataset) { S.round = null; S.at = 0; render(); return scrollTo(0, 0); }
-  if (b.dataset.game) return gameClick(b, () => { if (/^#\/fun\/(penalty|keeper)/.test(location.hash)) { const y = scrollY; render(); scrollTo(0, y); } });
   if (b.dataset.vote) { const k = b.dataset.kind; localStorage.setItem(`vote-${weekKey(0)}-${k}`, b.dataset.vote); loadVotes(`?week=${weekKey(0)}&club=${encodeURIComponent(`${k}:${b.dataset.vote}`)}`); return render(); }
   if (b.dataset.car) return step(b.dataset.car, +b.dataset.step);
   if (b.dataset.day) { S.day = b.dataset.day; S.jump = location.hash.split('/')[2]; }
