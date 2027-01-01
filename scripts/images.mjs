@@ -144,5 +144,12 @@ export async function illustrate(list, { store, squad, stadiums, now, problems }
     if (!pic && PLACE.test(n.title)) { const f = stadiumOf(n, stadiums); if (f) pic = { f, place: 1, v: VERSION }; }
     n.pic = pic || { v: VERSION };
   }
+  // خبر عن نادٍ بلا لاعب بعينه: ملعب النادي، بحد أقصى حتى لا تتكرر الصورة في كل مكان
+  const OTHER = /البنك الأهلي|الأهلي (طرابلس|بنغازي|السعودي|الإماراتي|القطري)|أهلي (طرابلس|بنغازي)|استاد|ملعب/, OLD = /Highbury/;
+  for (const n of [...list].sort((a, b) => b.date.localeCompare(a.date))) {
+    if (n.pic?.f || n.img || n.video || !n.pic?.v || OTHER.test(n.title) || ['moment', 'talent', 'fans'].includes(n.section)) continue;
+    const f = stadiumOf(n, stadiums); if (!f || OLD.test(f) || (used.get(f) || 0) >= 4) continue;
+    used.set(f, (used.get(f) || 0) + 1); n.pic = { f, place: 1, v: VERSION };
+  }
   return { people: found.size, none: todo.filter(n => !n.pic.f).length, todo: todo.length };
 }

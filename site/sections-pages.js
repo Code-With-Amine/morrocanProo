@@ -35,7 +35,7 @@ const tabs = (base, list, cur) => `<div class="tabs even">${list.map(([k, v]) =>
 export function regionPage(kind, arg, x) {
   const list = kind === 'arab' ? ARABWORLD : WORLD, title = kind === 'arab' ? 'أخبار الكرة العربية' : 'أخبار الكرة العالمية';
   const [first = '', sec = '', sub = ''] = String(arg || '').split('~');
-  if (!first) return head(title, 'اضغط على القارة.') + x.newsMap(kind) + tiles(list.map(([k, n, i, cs]) => [`#/${kind}/${k}`, i, n, `${cs.length} دول`]))
+  if (!first) return head(title, 'اضغط على القارة.') + x.newsMap(kind) + tiles(list.filter(c => kind === 'arab' || c[3].some(d => x.S.all.some(n => n.league === d[0] || `${n.title} ${n.text}`.includes(d[1])))).map(([k, n, i, cs]) => [`#/${kind}/${k}`, i, n, `${cs.length} دول`]))
     + `<h2>آخر الأخبار</h2>${x.feed(kind === 'arab' ? x.S.arab : x.S.world)}`;
   const about = (k, name) => x.S.all.filter(n => n.league === k || (kind === 'arab' ? n.title.includes(name) || `${n.title} ${n.text}`.includes(`منتخب ${name}`) : `${n.title} ${n.text}`.includes(name)));
   const cont = list.find(c => c[0] === first);
@@ -46,7 +46,7 @@ export function regionPage(kind, arg, x) {
   const isTeam = n => n.team || /منتخب/.test(n.title), base = `#/${kind}/c-${key}`;
   const leagueNews = mine.filter(n => !isTeam(n)), teamNews = mine.filter(isTeam);
   const title2 = `<div class="page"><h1>${x.flag(f)} ${name}</h1></div>`;
-  if (!sec) return title2 + (leagueNews.length && teamNews.length ? tiles([[`${base}~league`, '@stadium:1', 'أخبار الدوري', `${leagueNews.length} خبر`], [`${base}~team`, '@fans:2', 'أخبار المنتخب', `${teamNews.length} خبر`]]) + `<h2>آخر الأخبار</h2>` : '') + (mine.length ? x.feed(mine) : x.none('لا توجد أخبار حديثة عن هذا البلد في مصادرنا. <a class="link" href="#/arab">كل الأخبار</a>'));
+  if (!sec) return title2 + (leagueNews.length && teamNews.length ? tiles([[`${base}~league`, '@stadium:1', 'أخبار الدوري', `${leagueNews.length} خبر`], [`${base}~team`, '@fans:2', 'أخبار المنتخب', `${teamNews.length} خبر`]]) + `<h2>آخر الأخبار</h2>` : '') + (mine.length ? x.feed(mine) : (kind === 'arab' && x.squadOf(key)) || x.none('لا توجد أخبار حديثة عن هذا البلد في مصادرنا. <a class="link" href="#/arab">كل الأخبار</a>'));
   if (sec === 'league') {
     const d = sub === '2' ? '2' : '1', of = k => leagueNews.filter(n => SECOND.test(n.title) === (k === '2')), news = of(d);
     return title2 + (of('1').length && of('2').length ? tabs(`${base}~league~`, [['1', 'القسم الأول'], ['2', 'القسم الثاني']], d) : '') + (news.length ? x.feed(news) : x.none('لا توجد أخبار منشورة في هذا القسم من الموقع حالياً.'));
@@ -65,10 +65,11 @@ export function transfersPage(arg, x) {
   const card = t => `<li class="deal ${rumours ? 'rumour' : ''}"><header>${t.nat ? x.flag(t.nat) : ''}<b>${x.esc(t.player)}</b><em>${rumours ? 'شائعة' : 'صفقة'}</em></header>
 <div class="path"><span>${x.esc(t.from || '—')}</span><i>←</i><span>${x.esc(t.to)}</span></div>${t.fee ? `<p class="fee">${x.esc(t.fee)}</p>` : '<p class="fee none">المبلغ غير معلن</p>'}<p>${x.esc(t.status)}</p>
 <footer><span>المصدر: ${x.esc(t.source)}</span><span>${x.DS.format(new Date(t.date))}</span></footer></li>`;
+  const talk = (who === 'arab' ? [...x.S.ma, ...x.S.pros, ...x.S.arab] : x.S.world).filter(n => n.cat === 'transfer' && (n.st === 'rumour') === rumours).sort((a, b) => b.date.localeCompare(a.date));
   const moves = who === 'arab' && !rumours ? x.S.transfers : [];
   return head(`انتقالات ${who === 'arab' ? 'اللاعبين العرب' : 'اللاعبين العالميين'}`)
     + tabs(`#/transfers/${who}~`, [['done', 'الصفقات'], ['rumours', 'الشائعات']], sec)
-    + (list.length ? paged(list, 12, part => `<ul class="deals">${part.map(card).join('')}</ul>`) : x.none(rumours ? 'لا توجد شائعات منشورة حالياً.' : 'لا توجد صفقات مؤكدة منشورة بعد. يفتح سوق الشتاء في يناير.'))
+    + (list.length ? paged(list, 12, part => `<ul class="deals">${part.map(card).join('')}</ul>`) : (talk.length ? `<h2>أخبار الانتقالات</h2>${x.feed(talk)}` : x.none(rumours ? 'لا توجد شائعات منشورة حالياً.' : 'لا توجد صفقات مؤكدة منشورة بعد. يفتح سوق الشتاء في يناير.')))
     + (moves.length ? `<h2>تغييرات الأندية في قوائم ESPN</h2><ol class="rows">${moves.map(t => `<li>${x.flag(t.nat)}<span class="who"><b><bdi>${x.esc(t.ar || t.name)}</bdi></b><small><bdi>${x.esc(t.from)}</bdi> ← <bdi>${x.esc(t.to)}</bdi></small></span><span class="end"><small>${x.DS.format(new Date(t.date))}</small></span></li>`).join('')}</ol>` : '');
 }
 
@@ -76,7 +77,7 @@ export function transfersPage(arg, x) {
 export const VOTE_CATS = [['travel', 'التنقل'], ['tifo', 'التيفو'], ['song', 'الأغنية']];
 export function fansPage(arg, x) {
   const [sec = '', sub = ''] = String(arg || '').split('~');
-  if (!sec) return head('جماهير وشغف', 'من المدرجات العربية والعالمية.') + tiles([['#/fans/vote', '@fans:0', 'أحسن جمهور في الأسبوع', 'تنقل، تيفو، أغنية'], ['#/fans/songs', '@fans:3', 'مكتبة أغاني الفرق', 'أغانٍ وألبومات'], ['#/fans/travel', '@fans:5', 'تنقلات الجماهير'], ['#/fans/tifo', '@fans:1', 'التيفو والاحتفالات']]) + fanForm();
+  if (!sec) return head('جماهير وشغف', 'من المدرجات العربية والعالمية.') + tiles([['#/fans/vote', '@fans:0', 'أحسن جمهور في الأسبوع', 'تنقل، تيفو، أغنية'], ['#/fans/songs', '@fans:3', 'مكتبة أغاني الفرق', 'أغانٍ وألبومات'], ...([...x.S.passion, ...x.S.fans, ...x.S.wfans].some(n => n.kind ? n.kind === 'travel' : /تنقل|رحلة|سفر/.test(`${n.title} ${n.text}`)) ? [['#/fans/travel', '@fans:5', 'تنقلات الجماهير']] : []), ['#/fans/tifo', '@fans:1', 'التيفو والاحتفالات']]) + fanForm();
   if (sec === 'songs') {
     const club = CLUBS.flatMap(c => c[1]).find(c => c[0] === sub);
     if (club) return head(x.esc(club[0])) + (videos(x.S.videos[`song-${club[0]}`], club[1], club[0]) || x.none('لم تُضف فيديوهات هذا الفريق بعد.'));

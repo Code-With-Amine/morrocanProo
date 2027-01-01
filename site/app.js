@@ -361,10 +361,14 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
   matches(arg) {
     if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة</h1><p>اختر ما تريد متابعته.</p></div><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.filter(([cc]) => S.tvAll.some(m => hasNat(m, cc))).map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many}</span></a>`).join('')}</div>`;
     if (arg !== 'all' && !/^n-/.test(arg)) return pages.match(arg);
-    const nat = /^n-/.test(arg || '') ? arg.slice(2) : '', now = Date.now(), days = [-1, 0, 1, 2, 3, 4, 5, 6].map(i => now + i * DAY);
-    loadDay(S.day);
-    const day = S.dayEvents[S.day];
-    const tvDay = S.tvAll.filter(m => dayKey(m.date) === S.day);
+    const nat = /^n-/.test(arg || '') ? arg.slice(2) : '', now = Date.now(), week = [-1, 0, 1, 2, 3, 4, 5, 6].map(i => now + i * DAY);
+    // لكل جنسية: الأيام التي فيها مباريات فقط، ونفتح على أقرب يوم قادم
+    const withGames = nat ? [...new Map(S.tvAll.filter(m => hasNat(m, nat)).sort((a, b) => a.date.localeCompare(b.date)).map(m => [dayKey(m.date), +new Date(m.date)]))] : [], today = dayKey(now);
+    const next = withGames.findIndex(([, t]) => t > now - DAY / 4), from = Math.max(0, (next < 0 ? withGames.length : next) - 2), days = nat && withGames.length ? withGames.slice(from, from + 8).map(x => x[1]) : week;
+    const cur = !nat || days.some(d => dayKey(d) === S.day) ? S.day : withGames[next]?.[0] || withGames.at(-1)?.[0] || S.day;
+    loadDay(cur);
+    const day = S.dayEvents[cur];
+    const tvDay = S.tvAll.filter(m => dayKey(m.date) === cur);
     let list;
     if (nat) list = tvDay.filter(m => hasNat(m, nat)).map(m => ({ ...m, ...day?.find(d => d.id === m.id), players: m.players.filter(p => natOf(p) === nat), tv: m.tv }));
     else {
@@ -372,7 +376,7 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
       list = (day || []).map(d => { seen.add(d.id); const m = tvDay.find(x => x.id === d.id); return { ...d, tv: m?.tv }; }).concat(tvDay.filter(m => !seen.has(m.id)));
     }
     return `<div class="page"><h1>${nat ? `مباريات المحترفين ${esc(NAT[nat]?.many || '').replace(/ون$/, 'ين')}` : 'كل المباريات'}</h1></div>
-<div class="tabs">${days.map((d, i) => { const k = dayKey(d); return `<button data-day="${k}" aria-pressed="${k === S.day}">${['أمس', 'اليوم', 'غداً'][i] || W.format(d)}<small>${DS.format(d)}</small></button>`; }).join('')}</div>
+<div class="tabs">${days.map(d => { const k = dayKey(d); return `<button data-day="${k}" aria-pressed="${k === cur}">${{ [dayKey(now - DAY)]: 'أمس', [today]: 'اليوم', [dayKey(now + DAY)]: 'غداً' }[k] || W.format(d)}<small>${DS.format(d)}</small></button>`; }).join('')}</div>
 ${list.length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جارٍ التحميل…</p>' : none('لا توجد مباريات في هذا اليوم.')}`;
   },
   match(id) {
@@ -562,7 +566,7 @@ ${lines.map(l => `<p>${l}</p>`).join('')}${p.tournament ? '<p class="note">ال�
 }
 const shelf = l => paged(l, 12, part => `<div class="shelf">${part.map(feature).join('')}</div>`);
 const shelfPage = (t, p, l) => `<div class="page"><h1>${t}</h1><p>${p}</p></div>${l.length ? shelf(l) : none('لم يُنشر شيء هنا بعد.')}`;
-const ctx = () => ({ teamAr, newsMap, redraw: () => { if (location.hash.startsWith('#/stadiums')) render(); }, S, feed, feature, none, flag, esc, url, DS, voteHtml, lessons: `<div class="lessons">${LESSONS.slice(0, 3).map(([t, l]) => `<section><h2>${t}</h2><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></section>`).join('')}</div>` });
+const ctx = () => ({ teamAr, squadOf: cc => { const l = prosOf(cc); return l.length ? `<h2>محترفو ${esc(NAT[cc].land)}</h2><ul class="squad">${[...l].sort((a, b) => (b.apps || 0) - (a.apps || 0)).slice(0, 12).map(card).join('')}</ul><a class="more" href="#/guide/n-${cc}">كل محترفي ${esc(NAT[cc].land)}</a>` : ''; }, newsMap, redraw: () => { if (location.hash.startsWith('#/stadiums')) render(); }, S, feed, feature, none, flag, esc, url, DS, voteHtml, lessons: `<div class="lessons">${LESSONS.slice(0, 3).map(([t, l]) => `<section><h2>${t}</h2><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></section>`).join('')}</div>` });
 // تصويت الأسبوع بثلاث فئات؛ يُحفظ الصوت باسم «الفئة:الفريق»
 function voteHtml(cat, head, tabs) {
   const week = weekKey(0), mine = localStorage.getItem(`vote-${week}-${cat}`);
@@ -579,19 +583,20 @@ function voteHtml(cat, head, tabs) {
 const CONTNAME = Object.fromEntries(COMPS.map(c => [c[0], c[2]]));
 function worldMap(href = k => `#/cups/${k === 'north' || k === 'south' ? 'america' : k}`, names = k => CONTNAME[k === 'north' || k === 'south' ? 'america' : k]) {
   const w = S.map?.world; if (!w) return '';
-  return `<svg class="map" viewBox="${w.box}" role="group" aria-label="خريطة العالم">${w.shapes.map(([k, d]) => k === 'none' ? `<path class="land" d="${d}"/>` : `<a href="${href(k)}" aria-label="${names(k)}"><path class="land c-${k}" d="${d}"/></a>`).join('')}
-${Object.entries(w.labels).map(([k, [x, y]]) => `<a href="${href(k)}" tabindex="-1"><text x="${x}" y="${y}">${k === 'north' && names(k) === CONTNAME.america ? names(k) : k === 'south' && names(k) === CONTNAME.america ? '' : names(k)}</text></a>`).join('')}</svg>`;
+  return `<svg class="map" viewBox="${w.box}" role="group" aria-label="خريطة العالم">${w.shapes.map(([k, d]) => k === 'none' || !href(k) ? `<path class="land" d="${d}"/>` : `<a href="${href(k)}" aria-label="${names(k)}"><path class="land c-${k}" d="${d}"/></a>`).join('')}
+${Object.entries(w.labels).filter(([k]) => href(k)).map(([k, [x, y]]) => `<a href="${href(k)}" tabindex="-1"><text x="${x}" y="${y}">${k === 'north' && names(k) === CONTNAME.america ? names(k) : k === 'south' && names(k) === CONTNAME.america ? '' : names(k)}</text></a>`).join('')}</svg>`;
 }
 // خريطة الأخبار: العالم ثم القارة، والضغط على الدولة يفتح صفحتها
 const MAPCODE = { es: 'esp', fr: 'fra', it: 'ita', de: 'ger', nl: 'ned', be: 'bel', pt: 'por', tr: 'tur', gb: 'eng' };
+const newsOn = (c, name) => S.all.some(n => n.league === c || `${n.title} ${n.text}`.includes(name));
 function newsMap(kind, cont) {
   const list = kind === 'arab' ? ARABWORLD : WORLD;
   if (!cont) {
-    if (kind === 'world') return worldMap(k => `#/world/${k}`, k => WORLD.find(c => c[0] === k)?.[1] || '');
+    if (kind === 'world') return worldMap(k => WORLD.find(c => c[0] === k)?.[3].some(c => newsOn(c[0], c[1])) ? `#/world/${k}` : '', k => WORLD.find(c => c[0] === k)?.[1] || '');
     return areaMap('arab', k => NAT[k] ? `#/arab/c-${k}` : '', k => NAT[k]?.land);
   }
-  const codes = new Map(cont[3].map(c => [c[0], c[1]])), code = k => cont[0] === 'europe' ? MAPCODE[k] : k;
-  return areaMap(cont[0], k => codes.has(code(k)) ? `#/${kind}/c-${code(k)}` : '', k => codes.get(code(k)));
+  const codes = new Map(cont[3].map(c => [c[0], c[1]])), code = k => cont[0] === 'europe' ? MAPCODE[k] : k, covered = c => kind === 'arab' || newsOn(c, codes.get(c));
+  return areaMap(cont[0], k => codes.has(code(k)) && covered(code(k)) ? `#/${kind}/c-${code(k)}` : '', k => codes.get(code(k)));
 }
 function areaMap(area, href, name) {
   const m = S.map?.[area]; if (!m) return '';
