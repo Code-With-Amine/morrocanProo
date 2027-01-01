@@ -3,7 +3,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { satSlug } from '../site/sat-core.js';
 
-const OUT = 'site/data/sat-feeds.json';
+const OUT = 'site/data/sat-feeds.json', VERSION = 2; // يُرفع عند تغيير القنوات المأخوذة فتُعاد القراءة فوراً
 const PAGES = [['pos-7W', 'nilesat'], ['pos-26E', 'arabsat'], ['pos-25.5E', 'eshail']];
 const text = s => s.replace(/<br\s*\/?>/g, ', ').replace(/<[^>]+>/g, ' ').replace(/&deg;/g, '°').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const COUNTRY = { Qatar: 'قطر', 'Saudi Arabia': 'السعودية', 'United Arab Emirates': 'الإمارات', Egypt: 'مصر', Morocco: 'المغرب', Algeria: 'الجزائر', Tunisia: 'تونس', Libya: 'ليبيا', Jordan: 'الأردن', Oman: 'عُمان', Bahrain: 'البحرين', Kuwait: 'الكويت', Iraq: 'العراق', Palestine: 'فلسطين', Lebanon: 'لبنان', Sudan: 'السودان', Yemen: 'اليمن', Syria: 'سوريا', Mauritania: 'موريتانيا' };
@@ -17,7 +17,8 @@ export function parse(html, sat, page) {
     for (const [, row] of block.matchAll(/<tr data-channel-id="\d*">([\s\S]*?)<\/tr>/g)) {
       const cells = [...row.matchAll(/<td class="([^"]*)"[^>]*>([\s\S]*?)<\/td>/g)].map(m => [m[1].replace('w3-hide-small', '').trim(), m[2]]);
       const c = Object.fromEntries(cells);
-      if (!c.ch || !c.genre || text(c.genre) !== 'Sport') continue;
+      // MBC Action مصنفة عامة وتنقل مباريات
+      if (!c.ch || !c.genre || (text(c.genre) !== 'Sport' && !/^MBC Action/i.test(text(c.ch)))) continue;
       const cas = text(cells.find(([, v]) => v.includes('encryption-label'))?.[1] || '');
       out.push({
         sat, page, freq: freq.replace(/\.00$/, ''), pol, beam: td[4], system: td[5], mod: td[6], sr: td[7], fec: td[8],
@@ -60,12 +61,12 @@ export function build(pages, old = {}, today) {
   // تردد اختفى من المصدر يُؤرشف ولا يُحذف
   for (const f of old.feeds || []) if (!feeds.has(f.id)) feeds.set(f.id, { ...f, status: 'archived' });
   for (const c of old.channels || []) if (!channels.has(c.id)) channels.set(c.id, c);
-  return { checked: today, source: 'KingOfSat', channels: [...channels.values()], feeds: [...feeds.values()] };
+  return { v: VERSION, checked: today, source: 'KingOfSat', channels: [...channels.values()], feeds: [...feeds.values()] };
 }
 
 export async function run({ force = false } = {}) {
   const old = await readFile(OUT, 'utf8').then(JSON.parse).catch(() => ({}));
-  if (!force && old.checked && Date.now() - Date.parse(old.checked) < 6 * 864e5) return 'حديث';
+  if (!force && old.v === VERSION && old.checked && Date.now() - Date.parse(old.checked) < 6 * 864e5) return 'حديث';
   const rows = [];
   for (const [page, sat] of PAGES) {
     const r = await fetch(`https://en.kingofsat.net/${page}`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; sat-guide)' }, signal: AbortSignal.timeout(90000) });

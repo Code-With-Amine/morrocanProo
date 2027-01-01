@@ -337,7 +337,8 @@ function matchRow(m, nat, full) {
   const mid = played(m) ? `<strong><bdi dir="ltr">${esc(m.away.score)} - ${esc(m.home.score)}</bdi></strong>` : `<strong>${T.format(new Date(m.date))}</strong>`;
   const ch = m.tv ? [...arabTv(m), ...m.tv.filter(c => !ARAB.test(c)).sort((x, y) => prio(x) - prio(y))] : [];
   return `<li class="${isLive(m) ? 'on' : ''}">${full ? '<div class="line">' : `<a class="line" href="#/match/${esc(m.id)}">`}${team(m.home)}<span class="mid">${mid}<small class="${isLive(m) ? 'live' : ''}">${played(m) || OFF[m.status] ? clock(m) : overdue(m) || 'لم تبدأ'}</small></span>${team(m.away)}${full ? '</div>' : '</a>'}
-${!full && ch.length ? `<a class="chs" href="#/match/${esc(m.id)}">${ch.slice(0, 2).map(c => `<bdi>${logoOf(c)}${esc(label(c))}</bdi>`).join('')}<span>كل القنوات (${ch.length})</span></a>` : !full && m.state !== 'post' && S.rights?.[m.slug] ? `<a class="chs" href="#/match/${esc(m.id)}">${rightsLine(m, S.rights, 1)}</a>` : ''}
+${!full && ch.length ? `<a class="chs" href="#/match/${esc(m.id)}">${ch.slice(0, 2).map(c => `<bdi>${logoOf(c)}${esc(label(c))}</bdi>`).join('')}<span>كل القنوات (${ch.length})</span></a>` : ''}
+${!full && !arabTv(m).length && m.state !== 'post' && S.rights?.[m.slug] ? `<a class="chs" href="#/match/${esc(m.id)}">${rightsLine(m, S.rights, 1)}</a>` : ''}
 ${nat && m.players.length ? people(m) : ''}${eventsBox(m, full)}${!full && statsReady(m) ? `<a class="statsbtn" href="#/match/${esc(m.id)}~stats">📊 الإحصائيات</a>` : ''}</li>`;
 }
 // الزر يظهر للمباراة الجارية أو المنتهية التي نشر المصدر أرقامها
