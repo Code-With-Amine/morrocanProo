@@ -18,13 +18,14 @@ let api = '';
 const visitor = () => { let v = read('visitor'); if (!/^[0-9a-f]{16}$/.test(v)) keep('visitor', v = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('')); return v; };
 const post = body => fetch(api, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ visitor: visitor(), ...body }) })
   .then(r => r.json()).then(r => { if (!r.ok) throw new Error(r.error || ''); return r; });
+const member = () => read('yp-token');
 const who = () => `<label>الاسم الكامل<input type="text" name="name" required minlength="5" maxlength="60" pattern="\\s*\\S+(\\s+\\S+)+\\s*" title="الاسم والنسب" autocomplete="name" value="${esc(read('fullName'))}"></label><input type="text" name="web" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">`;
 const send = label => `<div class="row"><button class="go" ${api ? '' : 'disabled'}>${label}</button></div><p role="status" class="note">${api ? '' : 'ستُفتح هذه الخدمة قريباً.'}</p>`;
 
 // ---------- التعليقات ----------
 export const commentsBox = key => `<section class="comments" data-k="${esc(key)}"><h2>التعليقات</h2><ul class="clist"></ul>
-<form class="draft" data-form="comment">${who()}<label>تعليقك<textarea name="text" required maxlength="600"></textarea></label><p class="note">يظهر اسمك مع تعليقك لكل الزوار.</p>${send('نشر التعليق')}</form></section>`;
-const comment = c => `<li><b><bdi>${esc(c.name)}</bdi></b><small>${esc(String(c.date || '').slice(0, 10))}</small><p>${esc(c.text)}</p></li>`;
+<form class="draft" data-form="comment">${member() ? '<input type="text" name="web" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">' : who()}<label>تعليقك<textarea name="text" required maxlength="600"></textarea></label><p class="note">يظهر اسمك مع تعليقك لكل الزوار.</p>${send('نشر التعليق')}</form></section>`;
+const comment = c => `<li><b>${c.member ? `<a class="link" href="#/member/${encodeURIComponent(c.member)}"><bdi>${esc(c.name)}</bdi></a>` : `<bdi>${esc(c.name)}</bdi>`}</b><small>${esc(String(c.date || '').slice(0, 10))}</small><p>${esc(c.text)}</p>${c.id && member() ? `<button type="button" class="flag-btn" data-c="report" data-k="comment:${esc(c.id)}">⚑ إبلاغ</button>` : ''}</li>`;
 export function mount(url) {
   api = url;
   // قد تُرسم النماذج قبل معرفة رابط الخادم
@@ -58,11 +59,11 @@ addEventListener('submit', async e => {
   const form = e.target, kind = form.dataset?.form; if (!kind) return;
   e.preventDefault(); if (!api) return;
   const button = form.querySelector('button'), out = form.querySelector('[role=status]'), data = Object.fromEntries(new FormData(form));
-  button.disabled = true; out.textContent = 'جارٍ الإرسال…'; keep('fullName', data.name.trim());
+  button.disabled = true; out.textContent = 'جارٍ الإرسال…'; if (data.name) keep('fullName', data.name.trim());
   try {
     if (kind === 'comment') {
       const box = form.closest('.comments'), list = box.querySelector('.clist');
-      const r = await post({ action: 'comment', article: box.dataset.k, ...data });
+      const r = await post({ action: 'comment', article: box.dataset.k, token: member(), ...data });
       list.querySelector('.empty')?.remove(); list.insertAdjacentHTML('beforeend', comment(r.comment));
       form.elements.text.value = ''; out.textContent = 'نُشر تعليقك.';
     } else {

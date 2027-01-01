@@ -6,7 +6,7 @@ const SALT = '__SALT__';
 const PASSWORD_HASH = '__HASH__';
 
 const SITE = 'https://yallahpro.com/';
-const COMMENTS = ['date', 'article', 'name', 'text', 'visitor', 'id'];
+const COMMENTS = ['date', 'article', 'name', 'text', 'visitor', 'id', 'member'];
 const USERS = ['name', 'visitor', 'date'];
 const SUGGEST = ['id', 'date', 'kind', 'status', 'name', 'cc', 'player', 'age', 'club', 'pos', 'category', 'title', 'text', 'video', 'visitor'];
 const ARCHIVE = ['id', 'date', 'section', 'title', 'text', 'source'];
@@ -42,6 +42,7 @@ function setup() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'refreshSite').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('refreshSite').timeBased().everyMinutes(15).create();
   archive();
+  communitySetup_();
 }
 
 // يطلب من GitHub تحديث الموقع كل 15 دقيقة. المفتاح يوضع في Project Settings ← Script properties باسم GH_TOKEN
@@ -93,18 +94,19 @@ function user_(name, visitor) {
 }
 
 function visitor_(q) {
-  const name = clean_(q.name, 60), visitor = String(q.visitor || '');
-  if (q.web || !/^[0-9a-f]{16}$/.test(visitor) || name.split(/\s+/).length < 2) return json_({ ok: false, error: 'اكتب اسمك الكامل' });
+  const member = q.action === 'comment' && q.token ? member_(q.token) : null;
+  const name = member ? member.nick : clean_(q.name, 60), visitor = String(q.visitor || '');
+  if (q.web || !/^[0-9a-f]{16}$/.test(visitor) || (!member && name.split(/\s+/).length < 2)) return json_({ ok: false, error: 'اكتب اسمك الكامل' });
   const lock = LockService.getScriptLock(); lock.waitLock(5000);
   try {
     if (q.action === 'comment') {
       const article = clean_(q.article, 120), text = clean_(q.text, 600);
       if (!article || !text) return json_({ ok: false, error: 'اكتب تعليقك' });
       if (!allow_('c', visitor, 20)) return json_({ ok: false, error: 'انتظر قليلاً ثم حاول' });
-      const c = { date: new Date().toISOString(), article: article, name: name, text: text, visitor: 'u' + visitor, id: Utilities.getUuid() };
+      const c = { date: new Date().toISOString(), article: article, name: name, text: text, visitor: 'u' + visitor, id: Utilities.getUuid(), member: member ? member.id : '' };
       tab_('Comments', COMMENTS).appendRow(COMMENTS.map(k => safe_(c[k])));
       user_(name, visitor);
-      return json_({ ok: true, comment: { name: name, text: text, date: c.date } });
+      return json_({ ok: true, comment: { name: name, text: text, date: c.date, id: c.id, member: c.member } });
     }
     const talent = q.kind === 'talent', age = Number(q.age);
     const row = { id: Utilities.getUuid(), date: new Date().toISOString(), kind: talent ? 'talent' : 'fan', status: 'pending', name: name, visitor: 'u' + visitor, video: video_(q.video),
@@ -199,11 +201,12 @@ function votes_() {
 
 function doGet(e) {
   const p = e.parameter;
+  if (String(p.q).indexOf('c.') === 0 && READ[p.q.slice(2)]) return json_(READ[p.q.slice(2)](p));
   if (p.q === 'news') {
     const ok = approved_();
     return json_({ live: live_(), news: rows_('News', NEWS).filter(r => r.title && r.published === 'yes').slice(-1000), fixes: rows_('Fixes', FIXES).filter(r => r.id), scorers: rows_('Scorers', SCORERS).filter(r => r.name), values: rows_('Values', ['player', 'value']), talents: ok.filter(x => x.kind === 'talent'), fans: ok.filter(x => x.kind === 'fan') });
   }
-  if (p.q === 'comments') return json_({ comments: rows_('Comments', COMMENTS).filter(r => r.article === p.article).slice(-200).map(r => ({ name: r.name, text: r.text, date: r.date })) });
+  if (p.q === 'comments') return json_({ comments: rows_('Comments', COMMENTS).filter(r => r.article === p.article).slice(-200).map(r => ({ name: r.name, text: r.text, date: r.date, id: r.id, member: r.member || '' })) });
   const week = p.week || '', club = p.club || '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(week) && club && club.length < 40 && !/^[=+\-@]/.test(club)) {
     const lock = LockService.getScriptLock(); lock.waitLock(5000);
@@ -247,6 +250,7 @@ function doPost(e) {
   let q;
   try { q = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'طلب غير صالح' }); }
   if (q.action === 'hit') return hit_(q);
+  if (String(q.action).indexOf('c.') === 0) return community_(q);
   if (q.action === 'comment' || q.action === 'suggest') return visitor_(q);
   if (q.action === 'contact') {
     if (!q.name || !q.message) return json_({ ok: false });
@@ -262,6 +266,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const news = tab_('News', NEWS);
+    if (String(q.action).indexOf('a.') === 0) { try { return json_(adminCommunity_(q)); } catch (err) { return json_({ ok: false, error: err.message }); } }
     if (q.action === 'add') {
       const p = q.post || {};
       if (!p.title) return json_({ ok: false, error: 'العنوان مطلوب' });
@@ -303,4 +308,347 @@ function doPost(e) {
     SpreadsheetApp.flush();
     return json_(admin_());
   } finally { lock.releaseLock(); }
+}
+
+// ============ المجتمع ومسابقة التوقعات ============
+const DB = {
+  Members: ['id', 'created', 'email', 'pass', 'salt', 'nick', 'country', 'bio', 'avatar', 'role', 'status'],
+  Predictions: ['member', 'match', 'league', 'h', 'a', 'kickoff', 'updated', 'points', 'status'],
+  Matches: ['match', 'league', 'kickoff', 'home', 'away', 'hlogo', 'alogo', 'state', 'hs', 'as', 'manual'],
+  Leagues: ['slug', 'name', 'on'],
+  Posts: ['id', 'date', 'member', 'title', 'text', 'video', 'tag', 'status'],
+  Likes: ['key', 'member'],
+  Reports: ['id', 'date', 'member', 'key', 'reason', 'status'],
+};
+const FIRST_LEAGUES = [['eng.1', 'الدوري الإنجليزي', 'yes'], ['esp.1', 'الدوري الإسباني', 'yes'], ['ita.1', 'الدوري الإيطالي', 'yes'], ['ger.1', 'الدوري الألماني', 'yes'], ['fra.1', 'الدوري الفرنسي', 'yes'], ['ksa.1', 'دوري روشن السعودي', '']];
+
+function communitySetup_() {
+  Object.keys(DB).forEach(name => { const s = tab_(name, DB[name]); s.getRange(1, 1, s.getMaxRows(), DB[name].length).setNumberFormat('@'); });
+  const comments = tab_('Comments', COMMENTS); comments.getRange(1, 1, 1, COMMENTS.length).setValues([COMMENTS]);
+  if (!list_('Leagues').length) saveAll_('Leagues', FIRST_LEAGUES.map(l => ({ slug: l[0], name: l[1], on: l[2] })));
+  secret_();
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'syncMatches').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('syncMatches').timeBased().everyMinutes(15).create();
+  syncMatches();
+}
+
+function list_(name) {
+  const head = DB[name], rows = tab_(name, head).getDataRange().getDisplayValues().slice(1);
+  return rows.map((r, i) => head.reduce((o, k, n) => (o[k] = r[n] === undefined ? '' : r[n], o), { _row: i + 2 })).filter(o => o[head[0]] !== '');
+}
+const line_ = (name, o) => DB[name].map(k => safe_(o[k]));
+function add_(name, o) { const s = tab_(name, DB[name]), at = s.getLastRow() + 1; room_(s, at); s.getRange(at, 1, 1, DB[name].length).setNumberFormat('@').setValues([line_(name, o)]); }
+function put_(name, o) { tab_(name, DB[name]).getRange(o._row, 1, 1, DB[name].length).setNumberFormat('@').setValues([line_(name, o)]); }
+function drop_(name, test) { const s = tab_(name, DB[name]); list_(name).filter(test).reverse().forEach(o => s.deleteRow(o._row)); }
+function room_(s, rows) { if (s.getMaxRows() < rows) s.insertRowsAfter(s.getMaxRows(), rows - s.getMaxRows() + 200); }
+function saveAll_(name, rows) {
+  const s = tab_(name, DB[name]);
+  if (rows.length) { room_(s, rows.length + 1); s.getRange(2, 1, rows.length, DB[name].length).setNumberFormat('@').setValues(rows.map(o => line_(name, o))); }
+  for (let i = s.getLastRow(); i > rows.length + 1; i--) s.deleteRow(i);
+}
+
+// ---------- المباريات والنتائج من ESPN ----------
+const ymd_ = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
+function fromEspn_(league, ev) {
+  const c = ev.competitions[0].competitors, side = w => c.filter(x => x.homeAway === w)[0], h = side('home'), a = side('away'), t = ev.status.type;
+  const state = /POSTPONED|CANCEL|ABANDON|SUSPEND|FORFEIT/.test(t.name) ? 'void' : t.completed ? 'post' : t.state === 'in' ? 'in' : 'pre';
+  return { match: String(ev.id), league: league, kickoff: ev.date, home: h.team.displayName, away: a.team.displayName, hlogo: h.team.logo || '', alogo: a.team.logo || '', state: state,
+    hs: state === 'post' || state === 'in' ? String(h.score) : '', as: state === 'post' || state === 'in' ? String(a.score) : '', manual: '' };
+}
+function syncMatches() {
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const all = {}; list_('Matches').forEach(m => { all[m.match] = m; });
+    const range = ymd_(Date.now() - 4 * 864e5) + '-' + ymd_(Date.now() + 10 * 864e5);
+    list_('Leagues').filter(l => l.on === 'yes').forEach(l => {
+      try {
+        const r = UrlFetchApp.fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + l.slug + '/scoreboard?limit=300&dates=' + range, { muteHttpExceptions: true });
+        if (r.getResponseCode() !== 200) return;
+        (JSON.parse(r.getContentText()).events || []).forEach(ev => {
+          const m = fromEspn_(l.slug, ev), old = all[m.match];
+          // نتيجة صححها المشرف لا يغيرها المصدر
+          all[m.match] = old && old.manual === 'yes' ? Object.assign(old, { kickoff: m.kickoff }) : m;
+        });
+      } catch (err) { console.log(l.slug + ' ' + err); }
+    });
+    const used = {}; list_('Predictions').forEach(p => { used[p.match] = 1; });
+    const keep = Object.keys(all).map(k => all[k]).filter(m => used[m.match] || Date.parse(m.kickoff) > Date.now() - 20 * 864e5);
+    saveAll_('Matches', keep);
+    settle_();
+  } finally { lock.releaseLock(); }
+}
+// 3 للنتيجة الدقيقة، 1 للفائز أو التعادل، 0 لغير ذلك
+function points_(p, m) {
+  const h = Number(p.h), a = Number(p.a), hs = Number(m.hs), as = Number(m.as);
+  if (h === hs && a === as) return 3;
+  return Math.sign(h - a) === Math.sign(hs - as) ? 1 : 0;
+}
+// يعاد الحساب كاملاً من النتيجة الحالية، فيصح تصحيح أي نتيجة لاحقاً
+function settle_() {
+  const matches = {}; list_('Matches').forEach(m => { matches[m.match] = m; });
+  const all = list_('Predictions');
+  all.forEach(p => {
+    const m = matches[p.match]; if (!m) return;
+    const done = m.state === 'post' && m.hs !== '' && m.as !== '';
+    p.points = done ? String(points_(p, m)) : ''; p.status = done ? 'scored' : m.state === 'void' ? 'void' : 'open'; p.kickoff = m.kickoff;
+  });
+  saveAll_('Predictions', all);
+}
+
+// ---------- الحسابات ----------
+function secret_() {
+  const props = PropertiesService.getScriptProperties();
+  let s = props.getProperty('SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('SECRET', s); }
+  return s;
+}
+const hex_ = bytes => bytes.map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+// المتصفح يرسل مفتاحاً مشتقاً من كلمة المرور، ونخزن بصمة له بملح خاص بكل عضو. كلمة المرور نفسها لا تصلنا
+function pass_(salt, key) { let h = hash_(salt + key); for (let i = 0; i < 200; i++) h = hash_(h + salt); return h; }
+const sign_ = (m, exp) => hex_(Utilities.computeHmacSha256Signature(m.id + '.' + exp + '.' + m.pass.slice(0, 16), secret_()));
+const token_ = m => { const exp = Date.now() + 60 * 864e5; return m.id + '.' + exp + '.' + sign_(m, exp); };
+function member_(token) {
+  const p = String(token || '').split('.'); if (p.length !== 3 || Number(p[1]) < Date.now()) return null;
+  const m = list_('Members').filter(x => x.id === p[0])[0];
+  return m && m.status !== 'banned' && sign_(m, Number(p[1])) === p[2] ? m : null;
+}
+// عنوان البريد نفسه بصيغ مختلفة حساب واحد
+function mail_(v) {
+  const m = /^([^\s@+]+)(\+[^\s@]*)?@([^\s@]+\.[a-z]{2,})$/.exec(String(v || '').trim().toLowerCase());
+  if (!m || /mailinator|tempmail|temp-mail|10minutemail|guerrillamail|yopmail|trashmail/.test(m[3])) return '';
+  const gmail = m[3] === 'gmail.com' || m[3] === 'googlemail.com';
+  return (gmail ? m[1].replace(/\./g, '') + '@gmail.com' : m[1] + '@' + m[3]);
+}
+const nick_ = v => { const s = clean_(v, 24).replace(/\s+/g, ' '); return /^[\p{L}\p{N}_ .-]{3,24}$/u.test(s) ? s : ''; };
+const taken_ = (nick, self) => list_('Members').some(m => m.id !== self && m.nick.toLowerCase() === nick.toLowerCase()) || /admin|yallahpro|الإدارة|المشرف|المحترفون العرب/i.test(nick);
+const key_ = v => /^[0-9a-f]{64}$/.test(String(v)) ? String(v) : '';
+const no_ = error => ({ ok: false, error: error });
+const me_ = m => ({ id: m.id, nick: m.nick, country: m.country, bio: m.bio, avatar: m.avatar, role: m.role });
+
+function sendCode_(kind, email, data) {
+  const cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), key = 'codes-' + day_(0), n = Number(props.getProperty(key) || 0);
+  if (cache.get('wait:' + hash_(email))) return no_('أرسلنا رمزاً قبل قليل. انتظر دقيقة ثم حاول.');
+  if (n >= 90 || MailApp.getRemainingDailyQuota() < 5) return no_('بلغنا حد رسائل اليوم. حاول غداً.');
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  data.code = code; data.tries = 0;
+  cache.put(kind + hash_(email), JSON.stringify(data), 1800); cache.put('wait:' + hash_(email), '1', 60);
+  MailApp.sendEmail(email, 'رمز التحقق في YallahPro: ' + code, 'رمزك: ' + code + '\nصالح لمدة 30 دقيقة. إن لم تطلبه فتجاهل هذه الرسالة.\n' + SITE);
+  props.setProperty(key, String(n + 1));
+  return { ok: true };
+}
+function checkCode_(kind, email, code) {
+  const cache = CacheService.getScriptCache(), key = kind + hash_(email), d = JSON.parse(cache.get(key) || 'null');
+  if (!d || d.tries >= 5) return null;
+  if (d.code !== String(code || '').trim()) { d.tries++; cache.put(key, JSON.stringify(d), 1800); return null; }
+  cache.remove(key);
+  return d;
+}
+
+const COMMUNITY = {
+  register: q => {
+    const email = mail_(q.email), nick = nick_(q.nick), key = key_(q.key);
+    if (!email) return no_('اكتب بريداً صحيحاً (البريد المؤقت غير مقبول).');
+    if (!nick) return no_('الاسم المستعار من 3 إلى 24 حرفاً أو رقماً.');
+    if (!key || q.agree !== 'yes') return no_('أكمل الحقول ووافق على الشروط.');
+    if (list_('Members').some(m => m.email === email)) return no_('هذا البريد مسجل. ادخل أو استرجع كلمة المرور.');
+    if (taken_(nick)) return no_('هذا الاسم محجوز.');
+    const salt = Utilities.getUuid();
+    return sendCode_('reg:', email, { nick: nick, salt: salt, pass: pass_(salt, key) });
+  },
+  verify: q => {
+    const email = mail_(q.email), d = email && checkCode_('reg:', email, q.code);
+    if (!d) return no_('الرمز غير صحيح أو انتهت صلاحيته.');
+    if (list_('Members').some(m => m.email === email) || taken_(d.nick)) return no_('سبق التسجيل بهذا البريد أو الاسم.');
+    const m = { id: Utilities.getUuid().replace(/\./g, ''), created: new Date().toISOString(), email: email, pass: d.pass, salt: d.salt, nick: d.nick, country: '', bio: '', avatar: '', role: '', status: 'on' };
+    add_('Members', m);
+    return { ok: true, token: token_(m), me: me_(m) };
+  },
+  login: q => {
+    const email = mail_(q.email), cache = CacheService.getScriptCache(), k = 'fail:' + hash_(email), fails = Number(cache.get(k) || 0);
+    if (fails >= 8) return no_('محاولات كثيرة. انتظر ربع ساعة.');
+    const m = list_('Members').filter(x => x.email === email)[0];
+    if (!m || pass_(m.salt, key_(q.key)) !== m.pass) { cache.put(k, String(fails + 1), 900); return no_('البريد أو كلمة المرور غير صحيحة.'); }
+    if (m.status === 'banned') return no_('أوقف المشرفون هذا الحساب.');
+    return { ok: true, token: token_(m), me: me_(m) };
+  },
+  forgot: q => {
+    const email = mail_(q.email);
+    // لا نكشف هل البريد مسجل
+    if (!email || !list_('Members').some(m => m.email === email)) return { ok: true };
+    return sendCode_('rst:', email, {});
+  },
+  reset: q => {
+    const email = mail_(q.email), key = key_(q.key), d = email && key && checkCode_('rst:', email, q.code);
+    if (!d) return no_('الرمز غير صحيح أو انتهت صلاحيته.');
+    const m = list_('Members').filter(x => x.email === email)[0]; if (!m) return no_('الحساب غير موجود.');
+    m.salt = Utilities.getUuid(); m.pass = pass_(m.salt, key); put_('Members', m);
+    return { ok: true, token: token_(m), me: me_(m) };
+  },
+};
+
+// إجراءات تحتاج عضواً مسجلاً
+const MEMBER = {
+  me: (q, m) => ({ ok: true, me: me_(m), mine: mine_(m.id), likes: list_('Likes').filter(l => l.member === m.id).map(l => l.key) }),
+  profile: (q, m) => {
+    const nick = nick_(q.nick), avatar = String(q.avatar || '');
+    if (!nick || taken_(nick, m.id)) return no_('الاسم غير صالح أو محجوز.');
+    if (avatar && !(avatar.length <= 12000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(avatar))) return no_('الصورة غير صالحة أو كبيرة.');
+    m.nick = nick; m.country = clean_(q.country, 2).replace(/[^a-z]/g, ''); m.bio = clean_(q.bio, 200); if (avatar) m.avatar = avatar; if (q.noavatar) m.avatar = '';
+    put_('Members', m);
+    return { ok: true, me: me_(m) };
+  },
+  remove: (q, m) => {
+    removeMember_(m.id);
+    return { ok: true };
+  },
+  predict: (q, m) => {
+    const match = list_('Matches').filter(x => x.match === String(q.match))[0], h = Number(q.h), a = Number(q.a);
+    if (!match || !list_('Leagues').some(l => l.slug === match.league && l.on === 'yes')) return no_('المباراة غير متاحة للتوقع.');
+    // وقت الخادم هو الحكم، لا ساعة الزائر
+    if (match.state !== 'pre' || Date.now() >= Date.parse(match.kickoff)) return no_('أغلق التوقع: انطلقت المباراة أو تغير موعدها.');
+    const old = list_('Predictions').filter(p => p.member === m.id && p.match === match.match)[0];
+    if (q.cancel) { if (old) tab_('Predictions', DB.Predictions).deleteRow(old._row); return { ok: true, mine: mine_(m.id) }; }
+    if (![h, a].every(n => Number.isInteger(n) && n >= 0 && n <= 20) || q.h === '' || q.a === '') return no_('اكتب نتيجة من 0 إلى 20.');
+    const row = { member: m.id, match: match.match, league: match.league, h: String(h), a: String(a), kickoff: match.kickoff, updated: new Date().toISOString(), points: '', status: 'open' };
+    if (old) put_('Predictions', Object.assign(row, { _row: old._row })); else add_('Predictions', row);
+    return { ok: true, mine: mine_(m.id) };
+  },
+  post: (q, m) => {
+    const title = clean_(q.title, 120), text = clean_(q.text, 1500), video = video_(q.video);
+    if (!title || (!text && !video)) return no_('اكتب عنواناً، ثم نصاً أو رابط يوتيوب.');
+    if (q.video && !video) return no_('نقبل روابط يوتيوب فقط.');
+    if (q.rights !== 'yes') return no_('أكد أن المحتوى لا يخالف حقوق النشر.');
+    if (!allow_('p', m.id, 60)) return no_('انتظر دقيقة ثم حاول.');
+    const direct = m.role === 'trusted';
+    add_('Posts', { id: Utilities.getUuid(), date: new Date().toISOString(), member: m.id, title: title, text: text, video: video, tag: clean_(q.tag, 40), status: direct ? 'on' : 'pending' });
+    if (!direct) notify_('منشور جديد في المجتمع');
+    return { ok: true, pending: !direct };
+  },
+  delPost: (q, m) => { drop_('Posts', p => p.id === String(q.id) && p.member === m.id); return { ok: true }; },
+  like: (q, m) => {
+    const key = String(q.key || ''); if (!/^(post|story):[\w-]{1,80}$/.test(key)) return no_('طلب غير صالح');
+    const had = list_('Likes').some(l => l.key === key && l.member === m.id);
+    if (had) drop_('Likes', l => l.key === key && l.member === m.id); else add_('Likes', { key: key, member: m.id });
+    return { ok: true, liked: !had, count: list_('Likes').filter(l => l.key === key).length };
+  },
+  report: (q, m) => {
+    const key = String(q.key || ''), reason = clean_(q.reason, 300);
+    if (!/^(post|comment):[\w-]{1,80}$/.test(key) || !reason) return no_('اكتب سبب البلاغ.');
+    if (list_('Reports').some(r => r.key === key && r.member === m.id)) return { ok: true };
+    add_('Reports', { id: Utilities.getUuid(), date: new Date().toISOString(), member: m.id, key: key, reason: reason, status: 'open' });
+    // ثلاثة بلاغات من ثلاثة أعضاء تخفي المنشور حتى يراجعه المشرف
+    if (list_('Reports').filter(r => r.key === key && r.status === 'open').length >= 3 && key.indexOf('post:') === 0) {
+      list_('Posts').filter(p => 'post:' + p.id === key && p.status === 'on').forEach(p => { p.status = 'pending'; put_('Posts', p); });
+    }
+    notify_('بلاغ جديد');
+    return { ok: true };
+  },
+};
+
+function removeMember_(id) {
+  drop_('Predictions', p => p.member === id); drop_('Posts', p => p.member === id); drop_('Likes', l => l.member === id); drop_('Members', x => x.id === id);
+  const sheet = tab_('Comments', COMMENTS), rows = sheet.getDataRange().getDisplayValues(), col = COMMENTS.indexOf('member');
+  for (let i = rows.length - 1; i > 0; i--) if (rows[i][col] === id) sheet.deleteRow(i + 1);
+}
+
+// ---------- القراءة العامة ----------
+const pub_ = () => { const o = {}; list_('Members').forEach(m => { if (m.status !== 'banned') o[m.id] = { id: m.id, nick: m.nick, avatar: m.avatar, country: m.country }; }); return o; };
+const count_ = (list, key) => list.reduce((o, x) => (o[x[key]] = (o[x[key]] || 0) + 1, o), {});
+function fixtures_() {
+  const on = list_('Leagues').filter(l => l.on === 'yes'), from = Date.now() - 3 * 864e5, to = Date.now() + 10 * 864e5;
+  return { leagues: on.map(l => ({ slug: l.slug, name: l.name })), now: Date.now(), matches: list_('Matches').filter(m => on.some(l => l.slug === m.league) && Date.parse(m.kickoff) > from && Date.parse(m.kickoff) < to)
+    .sort((a, b) => a.kickoff < b.kickoff ? -1 : 1).map(m => ({ match: m.match, league: m.league, kickoff: m.kickoff, home: m.home, away: m.away, hlogo: m.hlogo, alogo: m.alogo, state: m.state, hs: m.hs, as: m.as })) };
+}
+// الترتيب: النقاط، ثم النتائج الدقيقة، ثم التوقعات الصحيحة، ثم الأقل توقعاً
+function table_(league) {
+  const members = pub_(), t = {};
+  list_('Predictions').filter(p => p.status === 'scored' && members[p.member] && (!league || p.league === league)).forEach(p => {
+    const r = t[p.member] || (t[p.member] = Object.assign({ points: 0, exact: 0, right: 0, played: 0 }, members[p.member]));
+    r.played++; r.points += Number(p.points); if (p.points === '3') r.exact++; if (Number(p.points) > 0) r.right++;
+  });
+  return Object.keys(t).map(k => t[k]).sort((a, b) => b.points - a.points || b.exact - a.exact || b.right - a.right || a.played - b.played || (a.nick < b.nick ? -1 : 1)).map((r, i) => Object.assign(r, { rank: i + 1 }));
+}
+function mine_(id) {
+  const matches = {}; list_('Matches').forEach(m => { matches[m.match] = m; });
+  return list_('Predictions').filter(p => p.member === id).map(p => { const m = matches[p.match] || {}; return { match: p.match, league: p.league, h: p.h, a: p.a, points: p.points, status: p.status, kickoff: p.kickoff, home: m.home, away: m.away, hs: m.hs, as: m.as }; })
+    .sort((a, b) => a.kickoff < b.kickoff ? 1 : -1).slice(0, 200);
+}
+function posts_(filter) {
+  const members = pub_(), likes = count_(list_('Likes'), 'key'), comments = count_(rows_('Comments', COMMENTS), 'article');
+  return list_('Posts').filter(p => p.status === 'on' && members[p.member] && filter(p)).reverse().slice(0, 60)
+    .map(p => ({ id: p.id, date: p.date, title: p.title, text: p.text, video: p.video, tag: p.tag, author: members[p.member], likes: likes['post:' + p.id] || 0, comments: comments['post:' + p.id] || 0 }));
+}
+const READ = {
+  ping: () => ({ community: 1 }),
+  fixtures: () => fixtures_(),
+  leaders: p => ({ table: table_(String(p.league || '')).slice(0, 100) }),
+  feed: () => ({ posts: posts_(() => true) }),
+  likes: p => ({ count: list_('Likes').filter(l => l.key === String(p.key)).length }),
+  post: p => ({ post: posts_(x => x.id === String(p.id))[0] || null }),
+  member: p => {
+    const m = list_('Members').filter(x => x.id === String(p.id) && x.status !== 'banned')[0];
+    if (!m) return { member: null };
+    const row = table_('').filter(r => r.id === m.id)[0];
+    // توقعات غيرك لا تظهر قبل انطلاق المباراة، حتى لا تُنسخ
+    return { member: { id: m.id, nick: m.nick, country: m.country, bio: m.bio, avatar: m.avatar, since: m.created.slice(0, 10) }, stats: row ? { rank: row.rank, points: row.points, exact: row.exact, right: row.right, played: row.played } : null,
+      history: mine_(m.id).filter(x => Date.parse(x.kickoff) <= Date.now()).slice(0, 30), posts: posts_(x => x.member === m.id) };
+  },
+};
+
+function community_(q) {
+  const name = String(q.action).slice(2);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (COMMUNITY[name]) return json_(COMMUNITY[name](q));
+    const m = member_(q.token);
+    if (!m) return json_({ ok: false, error: 'سجل الدخول من جديد.', auth: false });
+    return json_(MEMBER[name] ? MEMBER[name](q, m) : no_('طلب غير معروف'));
+  } finally { lock.releaseLock(); }
+}
+
+// ---------- لوحة الإدارة ----------
+function adminCommunity_(q) {
+  const op = String(q.op || ''), id = String(q.id || '');
+  if (q.action === 'a.post') {
+    if (op === 'delete') drop_('Posts', p => p.id === id);
+    else list_('Posts').filter(p => p.id === id).forEach(p => { p.status = op === 'on' ? 'on' : 'hidden'; put_('Posts', p); });
+  } else if (q.action === 'a.member') {
+    if (op === 'delete') removeMember_(id);
+    else list_('Members').filter(m => m.id === id).forEach(m => {
+      if (op === 'ban') m.status = 'banned'; if (op === 'unban') m.status = 'on'; if (op === 'trust') m.role = 'trusted'; if (op === 'untrust') m.role = ''; if (op === 'noavatar') m.avatar = '';
+      put_('Members', m);
+    });
+  } else if (q.action === 'a.report') {
+    list_('Reports').filter(r => r.id === id).forEach(r => {
+      if (op === 'remove') {
+        if (r.key.indexOf('post:') === 0) list_('Posts').filter(p => 'post:' + p.id === r.key).forEach(p => { p.status = 'hidden'; put_('Posts', p); });
+        else { const s = tab_('Comments', COMMENTS), ids = s.getDataRange().getDisplayValues().map(x => x[COMMENTS.indexOf('id')]), i = ids.indexOf(r.key.slice(8)); if (i > 0) s.deleteRow(i + 1); }
+      }
+      list_('Reports').filter(x => x.key === r.key && x.status === 'open').forEach(x => { x.status = op === 'remove' ? 'removed' : 'kept'; put_('Reports', x); });
+    });
+  } else if (q.action === 'a.league') {
+    const slug = clean_(q.slug, 30);
+    if (!/^[a-z0-9._]+$/.test(slug)) throw new Error('رمز الدوري غير صالح');
+    const old = list_('Leagues').filter(l => l.slug === slug)[0], row = { slug: slug, name: clean_(q.name, 60) || (old && old.name) || slug, on: q.on ? 'yes' : '' };
+    if (old) put_('Leagues', Object.assign(row, { _row: old._row })); else add_('Leagues', row);
+  } else if (q.action === 'a.result') {
+    list_('Matches').filter(m => m.match === String(q.match)).forEach(m => {
+      if (op === 'auto') m.manual = '';
+      else if (op === 'void') Object.assign(m, { state: 'void', hs: '', as: '', manual: 'yes' });
+      else { const h = Number(q.hs), a = Number(q.as); if (q.hs === '' || q.as === '' || !(h >= 0) || !(a >= 0)) throw new Error('اكتب النتيجة'); Object.assign(m, { state: 'post', hs: String(h), as: String(a), manual: 'yes' }); }
+      put_('Matches', m);
+    });
+    settle_();
+  } else if (q.action === 'a.sync') syncMatches();
+  const members = list_('Members'), names = {}; members.forEach(m => { names[m.id] = m.nick; });
+  const predictions = list_('Predictions'), per = count_(predictions, 'match'), posts = list_('Posts'), comments = rows_('Comments', COMMENTS);
+  const target = key => key.indexOf('post:') === 0 ? (posts.filter(p => 'post:' + p.id === key)[0] || {}).title : (comments.filter(c => 'comment:' + c.id === key)[0] || {}).text;
+  return { ok: true,
+    members: members.slice(-300).reverse().map(m => ({ id: m.id, nick: m.nick, email: m.email, role: m.role, status: m.status, avatar: m.avatar, created: m.created.slice(0, 10) })),
+    posts: posts.slice(-100).reverse().map(p => ({ id: p.id, title: p.title, text: p.text, video: p.video, status: p.status, nick: names[p.member] || '' })),
+    reports: list_('Reports').filter(r => r.status === 'open').map(r => ({ id: r.id, key: r.key, reason: r.reason, nick: names[r.member] || '', text: target(r.key) || '' })),
+    leagues: list_('Leagues').map(l => ({ slug: l.slug, name: l.name, on: l.on })),
+    matches: list_('Matches').filter(m => per[m.match] || (Date.parse(m.kickoff) > Date.now() - 3 * 864e5 && Date.parse(m.kickoff) < Date.now() + 864e5)).sort((a, b) => a.kickoff < b.kickoff ? 1 : -1).slice(0, 80).map(m => ({ match: m.match, league: m.league, kickoff: m.kickoff, home: m.home, away: m.away, state: m.state, hs: m.hs, as: m.as, manual: m.manual, n: per[m.match] || 0 })),
+    predictions: predictions.slice(-200).reverse().map(p => ({ nick: names[p.member] || '', match: p.match, h: p.h, a: p.a, points: p.points, status: p.status, updated: p.updated })),
+  };
 }

@@ -9,6 +9,7 @@ import { scene, sceneCredit } from './scenes.js';
 import { SCENES } from './scenes-list.js';
 import { setup, livePage, watchPage, refreshWatch, watchTitle, watchLink, wire } from './live-page.js';
 import { matchTabs, mpClick, wireMatch, rightsLine } from './match-page.js';
+import { wireCommunity, accountPage, communityPage, predictionsPage, memberPage, storyLike } from './community-pages.js';
 import { photosPage, strip as photoStrip, kindName } from './photos-page.js';
 import { playerPage, playerHref } from './player-page.js';
 import { stadiumsPage, stadiumName, cinema } from './stadiums.js';
@@ -389,6 +390,10 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
 ${list.length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جارٍ التحميل…</p>' : none('لا توجد مباريات في هذا اليوم.')}`;
   },
   stats: () => statsPage(),
+  community: a => communityPage(a),
+  predictions: a => predictionsPage(a),
+  account: () => accountPage(),
+  member: a => memberPage(a),
   match(arg) {
     const [id, want] = arg.split('~');
     const m = S.tvAll.find(m => m.id === id) || Object.values(S.dayEvents).flat().find(m => m.id === id);
@@ -440,7 +445,7 @@ ${list.length < 5 && stars.length ? `<h2>أبرز المحترفين ${esc(NAT[w
     // من في الصورة وسنتها ومصورها، ورابط الرخصة كما تشترط رخص المشاع الإبداعي
     const credit = p => `<figcaption>${[p.who && `<bdi>${esc(p.who)}</bdi>${p.y ? `، ${p.y}` : ''}`, p.place && 'صورة للملعب من الأرشيف', kindName(p.k), p.by && `تصوير <bdi>${esc(p.by)}</bdi>`].filter(Boolean).map(t => `${t}. `).join('')}<a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.f.replace(/ /g, '_'))}" target="_blank" rel="noopener">${p.lic ? `ويكيميديا كومنز، رخصة <bdi>${esc(p.lic)}</bdi>` : 'ويكيميديا كومنز (المؤلف والرخصة)'}</a>${p.q ? ` <a class="link" href="#/photos/${p.q}">صور أخرى له</a>` : ''}</figcaption>`;
     return `<article class="story"><span class="tag">${tag(n)}</span>${stamp(n)}<h1>${esc(n.title)}</h1><div class="by"><time datetime="${esc(n.date)}">${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</time>${n.sources?.length ? `<span>المصدر: ${esc(n.sources[0].name)}</span>` : ''}${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
-${shareBar(n)}
+${shareBar(n)}${storyLike(n.id)}
 ${/^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="${esc(n.title)}" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img class="pic" ${mine(n)} src="${esc(file(n.pic.f, 960))}" alt="${esc(n.pic.who || n.title)}" referrerpolicy="no-referrer">${credit(n.pic)}</figure>` : `<figure><img class="pic" src="${esc(scene(n, 960))}" alt=""><figcaption>${sceneCredit(n)}</figcaption></figure>`}
 ${paragraphs(n.text)}${n.also ? `<p>وأورد ${esc(n.also.src)}: ${esc(n.also.text)}</p>` : ''}
 ${n.ctx?.length ? `<section class="ctx"><h2>خلفية الخبر وأرقامه</h2>${n.ctx.map(p => `<p>${esc(p)}</p>`).join('')}<p class="note">أرقام يوم ${D.format(new Date(n.ctxAt || n.date))}، من بيانات الموقع (ESPN وكووورة ومواقع الروابط الرسمية وويكيبيديا).</p></section>` : ''}
@@ -626,12 +631,15 @@ ${Object.entries(m.pos).map(([cc, [x, y]]) => { const [dx, dy] = area === 'arab'
 }
 
 // ---------- مسار التنقل وزر الرجوع إلى الصفحة الأم ----------
-const TITLES = { stats: 'الإحصائيات', photos: 'أرشيف الصور', live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
+const TITLES = { community: 'المجتمع', predictions: 'توقعات المباريات', account: 'حسابي', member: 'ملف عضو', stats: 'الإحصائيات', photos: 'أرشيف الصور', live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
 const EUROKEYS = ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den'];
 // سلسلة الصفحات الأم للمسار الحالي: [[العنوان، الرابط]…]
 function trail(page, arg = '') {
   if (!page) return [];
   const root = p => [TITLES[p] || p, `#/${p}`], t = [['الرئيسية', '#/']];
+  if (page === 'predictions') return [...t, ['توقعات المباريات', arg ? '#/predictions' : '']];
+  if (page === 'community' && arg) return [...t, root('community'), ['منشور', '']];
+  if (page === 'member') return [...t, root('community'), ['ملف عضو', '']];
   if (page === 'match' || (page === 'matches' && arg && arg !== 'all' && !arg.startsWith('n-'))) return [...t, root('matches'), ['كل المباريات', '#/matches/all'], ['المباراة', '']];
   if (page === 'league') { const key = arg.split('~')[0], area = NAT[key] ? ['العربية', 'arab'] : EUROKEYS.includes(key) ? ['أوروبا', 'europe'] : ['العالم', 'world']; return [...t, root('leagues'), [area[0], `#/leagues/${area[1]}`], [LGS[key]?.[0] || '', '']]; }
   if (page === 'player') { const p = byId(arg); return [...t, root('guide'), ...(p ? [[NAT[natOf(p)].land, `#/guide/n-${natOf(p)}`]] : []), [p ? p.ar || p.name : 'لاعب', '']]; }
@@ -819,6 +827,7 @@ function render(keep) {
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
   if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && (i.dataset.f || 0) < 2) { const n = +(i.dataset.f || 0); const a = !n && i.dataset.a && S.all.find(x => String(x.id) === i.dataset.a); i.dataset.f = n + 1; i.src = a ? scene(a) : 'img/pitch.svg'; const cap = a && i.parentNode.querySelector('figcaption'); if (cap) cap.innerHTML = sceneCredit(a); } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
+wireCommunity({ teamAr, redraw: () => { if (/^#\/(community|predictions|account|member|story)/.test(location.hash)) render(); } });
 wireMatch({ S, crest, teamName, people, tv, face, flag, natOf, byId });
 setup({ S, T, D, DS, OFF, dayKey, isLive, clock, played, crest, teamName, league, strength, land, people, eventsBox, tv });
 wire(main, () => render());
