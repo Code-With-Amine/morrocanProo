@@ -208,6 +208,8 @@ const mine = n => `data-a="${esc(n.id)}"`;
 const stamp = n => { const k = { official: 'رسمي', rumour: 'شائعة غير مؤكدة', expect: 'توقعات' }[n.st]; return k ? `<span class="tag st-${n.st}">${k}</span>` : ''; };
 const href = n => `#/story/${encodeURIComponent(n.id)}`;
 const lead = t => { const p = String(t || '').split(/\n+/)[0]; return p.length > 180 ? `${p.slice(0, 180).replace(/\s+\S*$/, '')}…` : p; };
+// سؤال يفتح النقاش أسفل كل خبر
+const ASK = { transfer: 'هل ترى هذا الانتقال خطوة صحيحة؟', goal: 'كيف تقيّم هذا الأداء؟', injury: 'كم ترى أثر هذا الغياب على الفريق؟', quote: 'هل توافق على هذا الرأي؟', general: 'ما رأيك في هذا الخبر؟' };
 function story(n, short) {
   return `<article class="item ${hot(n) ? 'hot' : ''}"><img class="pic" ${mine(n)} src="${esc(pic(n))}" alt="" loading="lazy" referrerpolicy="no-referrer">
 <h3><span class="tag">${tag(n)}</span>${stamp(n)}<a href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a></h3>${short ? '' : `<p>${esc(lead(n.text))}</p>`}
@@ -471,7 +473,7 @@ ${cms ? `${cms.body}${/^https:\/\//.test(cms.sourceUrl || '') ? `<p class="note"
 ${!n.cms && n.ctx?.length ? `<section class="ctx"><h2>خلفية الخبر وأرقامه</h2>${n.ctx.map(p => `<p>${esc(p)}</p>`).join('')}<p class="note">أرقام يوم ${D.format(new Date(n.ctxAt || n.date))}، من بيانات الموقع (ESPN وكووورة ومواقع الروابط الرسمية وويكيبيديا).</p></section>` : ''}
 <div class="ad-slot" data-ad="story-end" hidden></div>
 ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}${/^https?:\/\//.test(x.url || '') ? `: <a class="link" href="${esc(x.url)}" target="_blank" rel="noopener nofollow">الخبر كاملاً في موقع المصدر</a>` : ''}</li>`).join('')}</ul>` : ''}</article>
-${more(r.name ? `المزيد عن ${esc(r.name)}` : '', r.same)}${more('أخبار ذات صلة', r.near)}${commentsBox(`story:${n.id}`)}`;
+<p class="askme">${ASK[n.cat] || ASK.general} <span>اكتب رأيك في التعليقات.</span></p>${more(r.name ? `المزيد عن ${esc(r.name)}` : '', r.same)}${more('أخبار ذات صلة', r.near)}${commentsBox(`story:${n.id}`)}`;
   },
   search() {
     return `<div class="page"><h1>البحث وأرشيف الأخبار</h1></div><input class="find nfind" type="search" placeholder="ابحث عن لاعب أو نادٍ أو دولة" aria-label="بحث في الأخبار" value="${esc(S.nq || '')}"><div id="results">${results()}</div>`;

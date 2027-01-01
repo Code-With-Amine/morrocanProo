@@ -18,7 +18,7 @@ let server = { pub: null, draft: null, state: '', history: [] }, data = null, or
 const OLD_SCRIPT = 'سكريبت Google Sheet المنشور قديم ولا يحفظ من المحرر. الصق النسخة الأخيرة ثم Deploy ← Manage deployments ← القلم ← New version. نصك محفوظ في هذا الهاتف ولن يضيع.';
 async function api(body) {
   let r;
-  try { r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...who, action: 'a.content', ...body }), signal: AbortSignal.timeout(60000) }).then(r => r.json()); }
+  try { r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...who, action: 'a.content', ...body }), signal: AbortSignal.timeout(body.op === 'rewrite' ? 150000 : 60000) }).then(r => r.json()); }
   catch { throw new Error('تعذر الاتصال. نصك محفوظ في هذا الهاتف، أعد المحاولة عند عودة الإنترنت.'); }
   if (!r.cms) throw new Error(r.ok ? OLD_SCRIPT : r.error);
   if (!r.ok) throw new Error(r.error);
@@ -51,7 +51,7 @@ async function source() {
 // ---------- الواجهة ----------
 const field = (k, label, type = 'text', extra = '') => `<label>${label}<input type="${type}" data-f="${k}" value="${esc(data[k] || '')}" ${extra}></label>`;
 const pick = (k, label, options) => `<label>${label}<select data-f="${k}">${Object.entries(options).map(([v, t]) => `<option value="${v}" ${v === (data[k] || '') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-const TOOLS = [['bold', 'B', 'عريض'], ['italic', 'I', 'مائل'], ['h2', 'عنوان', 'عنوان فرعي'], ['h3', 'عنوان صغير', 'عنوان أصغر'], ['p', 'فقرة', 'فقرة عادية'], ['insertUnorderedList', '• قائمة', 'قائمة نقطية'], ['insertOrderedList', '1. قائمة', 'قائمة مرقمة'], ['quote', '❝', 'اقتباس'], ['link', '🔗', 'رابط'], ['image', '🖼️ صورة', 'رفع صورة من الهاتف'], ['video', '▶️ يوتيوب', 'إضافة فيديو YouTube'], ['copy', 'نسخ', 'نسخ النص المحدد أو كامل النص'], ['paste', 'لصق', 'لصق من الحافظة'], ['undo', '↶', 'تراجع'], ['redo', '↷', 'إعادة']];
+const TOOLS = [['bold', 'B', 'عريض'], ['italic', 'I', 'مائل'], ['h2', 'عنوان', 'عنوان فرعي'], ['h3', 'عنوان صغير', 'عنوان أصغر'], ['p', 'فقرة', 'فقرة عادية'], ['insertUnorderedList', '• قائمة', 'قائمة نقطية'], ['insertOrderedList', '1. قائمة', 'قائمة مرقمة'], ['quote', '❝', 'اقتباس'], ['link', '🔗', 'رابط'], ['image', '🖼️ صورة', 'رفع صورة من الهاتف'], ['video', '▶️ يوتيوب', 'إضافة فيديو YouTube'], ['ai', '✨ صياغة صحفية', 'إعادة صياغة النص كاملاً بأسلوب مشوق'], ['copy', 'نسخ', 'نسخ النص المحدد أو كامل النص'], ['paste', 'لصق', 'لصق من الحافظة'], ['undo', '↶', 'تراجع'], ['redo', '↷', 'إعادة']];
 const STATE = () => server.state === 'pub' ? (server.draft ? 'منشور، ولديك مسودة لم تُنشر' : 'منشور') : server.state === 'off' ? 'غير منشور' : server.draft ? 'مسودة لم تُنشر بعد' : isNew ? 'مقال جديد' : 'لم يُعدَّل من المحرر بعد';
 
 function draw() {
@@ -145,6 +145,7 @@ function itemAction(a) {
 
 // ---------- أدوات التنسيق ----------
 async function tool(t) {
+  if (t === 'ai') return rewrite();
   if (t === 'image') return choose(url => block(newImage(url)));
   if (t === 'video') { const id = askVideo(); if (!id) return; const f = document.createElement('figure'); setVideo(f, id); return block(f); }
   if (t === 'copy') {
@@ -177,6 +178,26 @@ async function tool(t) {
   changed();
 }
 
+// ---------- الصياغة الصحفية ----------
+let beforeAi = null;
+async function rewrite() {
+  const text = $('#body').innerText.trim();
+  if (text.length < 80) return say('الصق الخبر كاملاً أولاً ثم اضغط «صياغة صحفية».', true);
+  if (!confirm('سيعاد صوغ العنوان والنص. استعملها لنص من كتابتك أو لديك حق نشره. متابعة؟')) return;
+  say('جارٍ الصياغة… قد تستغرق دقيقة.');
+  try {
+    const r = await api({ op: 'rewrite', title: data.title, text }), kept = read();
+    beforeAi = kept;
+    // الصور والفيديو لا تمر على الصياغة: تُعاد بعد النص
+    const media = new DOMParser().parseFromString(kept.html, 'text/html').querySelectorAll('figure, p > img');
+    data = { ...kept, title: r.title, html: clean(r.html, { images: false }) + [...media].map(m => m.outerHTML).join('') };
+    draw(); changed();
+    const notes = [r.missing.length && `أرقام لم تظهر في الصياغة: ${r.missing.join('، ')}`, r.added.length && `أرقام لم تكن في الأصل: ${r.added.join('، ')}`, r.shorter && 'الصياغة أقصر من الأصل'].filter(Boolean);
+    say(notes.length ? `راجع قبل النشر. ${notes.join('. ')}.` : 'تمت الصياغة. راجع الأسماء والتصريحات قبل النشر.', !!notes.length);
+    $('#ed .actions').insertAdjacentHTML('afterbegin', '<button type="button" class="btn ghost" data-a="unai">استرجاع نصي</button>');
+  } catch (e) { say(e.message, true); }
+}
+
 // ---------- الحفظ والنشر ----------
 const absorb = r => { server = { pub: r.pub, draft: r.draft, state: r.state, history: r.history || [] }; };
 async function save(op, done, body) {
@@ -194,6 +215,7 @@ async function action(b) {
   if (a === 'cover') return choose(url => { data = { ...read(), cover: url, noCover: 0 }; draw(); changed(); });
   if (a === 'nocover') { data = { ...read(), cover: '' }; draw(); return changed(); }
   if (a === 'hidecover') { data = { ...read(), noCover: data.noCover ? 0 : 1, cover: '' }; draw(); return changed(); }
+  if (a === 'unai') { data = beforeAi; draw(); changed(); return say('عاد نصك كما كان.'); }
   if (a === 'publish') return save('publish', 'نُشر. يظهر للزوار خلال دقيقة عند تحديث الصفحة.');
   if (a === 'draft') return save('draft', 'حُفظت المسودة. لا يراها الزوار.');
   if (a === 'unpublish' && confirm(isNew || isPage ? 'إلغاء نشر هذا المحتوى؟' : 'إلغاء تعديلاتك المنشورة وإظهار المقال الأصلي؟')) return save('unpublish', 'تم.');
