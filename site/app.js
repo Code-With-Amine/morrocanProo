@@ -36,7 +36,7 @@ const CONT = { europe: 'أوروبا', asia: 'آسيا', africa: 'أفريقيا
 const CAT = { injury: 'إصابات', transfer: 'انتقالات', quote: 'تصريحات', goal: 'أهداف', general: 'أخبار عامة' };
 const POS = { G: 'حارس', D: 'مدافع', M: 'وسط', F: 'مهاجم' };
 
-const S = { mstats: {}, handScorers: [], videos: {}, at: 0, deals: { done: [], rumours: [] }, round: null, map: null, transfers: [], slugs: {}, dayEvents: {}, quiz: {}, passion: [], learn: [], fun: [], tvAll: [], wfans: [], talentPosts: [], vote: '', votes: null, newsNat: 'ma', matches: [], players: [], arabs: [], pros: [], who: 'all', countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
+const S = { region: '', mstats: {}, handScorers: [], videos: {}, at: 0, deals: { done: [], rumours: [] }, round: null, map: null, transfers: [], slugs: {}, dayEvents: {}, quiz: {}, passion: [], learn: [], fun: [], tvAll: [], wfans: [], talentPosts: [], vote: '', votes: null, newsNat: 'ma', matches: [], players: [], arabs: [], pros: [], who: 'all', countries: [], logos: {}, ma: [], arab: [], world: [], moment: [], fans: [], all: [], league: [], reports: [], tactics: [], talents: [], leaguePick: 'eng', comp: 'europe', arabData: {}, market: null, nat: 'all', channels: { leagues: {} }, lineup: {}, open: new Set(), day: dayKey(Date.now()), cat: 'all', cont: 'europe', shown: 30, updated: null };
 const ownItem = r => {
   const photo = /^https:\/\/\S+$/.test(r.photo || '') ? r.photo : null;
   return { id: `own-${r.id}`, title: r.title, text: r.text || '', section: r.section, league: r.league || null, nat: r.nat || null, cat: r.cat || 'general', date: r.date, age: +r.age || null, club: r.club || null,
@@ -308,8 +308,18 @@ async function loadDay(day, slug = 'all') {
     if (/^#\/(match|matches|live|watch)/.test(location.hash)) render(/^#\/(live|watch)/.test(location.hash));
   } catch { S.dayEvents[day] ||= []; }
 }
-const ORDER = ['fifa.world', 'uefa.champions', 'tsdb.ma', 'tsdb.eg', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.europa', 'caf.champions', 'afc.champions', 'ksa.1', 'tsdb.dz', 'tsdb.tn', 'tsdb.qa', 'tsdb.ae', 'tsdb.iq', 'ned.1', 'por.1', 'tur.1', 'bel.1'];
+const ORDER = ['fifa.world', 'uefa.champions', 'tsdb.ma', 'tsdb.eg', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.europa', 'caf.champions', 'afc.champions', 'ksa.1', 'tsdb.dz', 'tsdb.tn', 'tsdb.qa', 'tsdb.ae', 'tsdb.iq', 'ned.1', 'por.1', 'tur.1', 'bel.1', 'bra.1', 'arg.1', 'mex.1'];
 const CLUBS_AR = {};
+// مناطق «كل المباريات»، والدوريات العربية الاثنان والعشرون
+const REGIONS = [['', 'الكل'], ['europe', 'أوروبا الغربية'], ['arab', 'الدوريات العربية'], ['latam', 'البرازيل والأرجنتين والمكسيك']];
+const inRegion = (r, s = '') => !r || (r === 'europe' ? /^(uefa|eng|esp|ita|ger|fra|por|ned|bel|sco|sui|aut)\./ : r === 'arab' ? /^(tsdb|ksa)\./ : /^(bra|arg|mex)\./).test(s);
+const ARAB22 = { ma: 'المغرب', dz: 'الجزائر', tn: 'تونس', ly: 'ليبيا', eg: 'مصر', sd: 'السودان', mr: 'موريتانيا', so: 'الصومال', dj: 'جيبوتي', km: 'جزر القمر', sa: 'السعودية', ae: 'الإمارات', qa: 'قطر', kw: 'الكويت', bh: 'البحرين', om: 'عُمان', ye: 'اليمن', iq: 'العراق', sy: 'سوريا', jo: 'الأردن', lb: 'لبنان', ps: 'فلسطين' };
+const NO_FIXTURES = ['ye', 'so', 'dj', 'km', 'lb', 'ps']; // لا مصدر عندنا لجدول مبارياتها
+function arabNote(list) {
+  const has = new Set(list.map(m => m.slug === 'ksa.1' ? 'sa' : m.slug.replace('tsdb.', '')));
+  const quiet = Object.keys(ARAB22).filter(k => !has.has(k) && !NO_FIXTURES.includes(k));
+  return `${quiet.length ? `<p class="note">لا مباريات دوري في هذا اليوم لدى: ${quiet.map(k => ARAB22[k]).join('، ')}.</p>` : ''}<p class="note">لا يتوفر لنا جدول مباريات: ${NO_FIXTURES.map(k => ARAB22[k]).join('، ')}.</p>`;
+}
 const strength = s => { const i = ORDER.indexOf(s); return i < 0 ? ORDER.length : i; };
 const EV = { goal: '<i class="ev ball"></i>', own: '<i class="ev ball"></i>', yellow: '<i class="ev yellow" title="إنذار"></i>', red: '<i class="ev red" title="طرد"></i>' };
 function eventsBox(m, open) {
@@ -390,7 +400,8 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
     }
     return `<div class="page"><h1>${nat ? `مباريات المحترفين ${esc(NAT[nat]?.many || '').replace(/ون$/, 'ين')}` : 'كل المباريات'}</h1></div>
 <div class="tabs">${days.map(d => { const k = dayKey(d); return `<button data-day="${k}" aria-pressed="${k === cur}">${{ [dayKey(now - DAY)]: 'أمس', [today]: 'اليوم', [dayKey(now + DAY)]: 'غداً' }[k] || W.format(d)}<small>${DS.format(d)}</small></button>`; }).join('')}</div>
-${list.length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جارٍ التحميل…</p>' : none('لا توجد مباريات في هذا اليوم.')}`;
+${nat ? '' : `<div class="tabs regions">${REGIONS.map(([k, t]) => `<button data-region="${k}" aria-pressed="${k === S.region}">${t}</button>`).join('')}</div>`}
+${(list = nat ? list : list.filter(m => inRegion(S.region, m.slug))).length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جارٍ التحميل…</p>' : none('لا توجد مباريات في هذا اليوم.')}${!nat && S.region === 'arab' && day ? arabNote(list) : ''}`;
   },
   stats: () => statsPage(),
   community: a => communityPage(a),
@@ -875,6 +886,7 @@ main.addEventListener('click', e => {
   if ('again' in b.dataset) { S.round = null; S.at = 0; render(); return scrollTo(0, 0); }
   if (b.dataset.vote) { const k = b.dataset.kind; localStorage.setItem(`vote-${weekKey(0)}-${k}`, b.dataset.vote); loadVotes(`?week=${weekKey(0)}&club=${encodeURIComponent(`${k}:${b.dataset.vote}`)}`); return render(); }
   if (b.dataset.car) return step(b.dataset.car, +b.dataset.step);
+  if ('region' in b.dataset) { S.region = b.dataset.region; render(true); }
   if (b.dataset.day) { S.day = b.dataset.day; S.jump = location.hash.split('/')[2]; }
   if (b.dataset.cat) { S.cat = b.dataset.cat; history.replaceState(null, '', location.hash.split('?')[0]); }
   if (b.dataset.cont) S.cont = b.dataset.cont;

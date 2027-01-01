@@ -27,7 +27,7 @@ const tabs = cur => `<div class="tabs even">${[['', 'القنوات'], ['/sats',
 const head = (cur, h = 'SAT GUIDE – دليل القنوات الرياضية', p = '') => `<div class="page"><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>${tabs(cur)}`;
 
 // ---------- القائمة ----------
-const F = { q: '', country: '', sat: '', league: '', enc: '', quality: '', shown: 60 };
+const F = { q: '', country: '', sat: '', league: '', enc: '', quality: '', shown: 40 };
 const norm = s => String(s).toLowerCase().replace(/[أإآ]/g, 'ا');
 const pick = () => dir().list.filter(c => (!F.q || norm([c.name, ...(c.names || [])].join(' ')).includes(norm(F.q)))
   && (!F.country || c.country === F.country) && (!F.league || c.leagues.includes(F.league)) && (!F.enc || c.enc === F.enc)
@@ -35,11 +35,23 @@ const pick = () => dir().list.filter(c => (!F.q || norm([c.name, ...(c.names || 
   .sort((a, b) => !!b.curated - !!a.curated || live(b).length - live(a).length || (b.matches?.length || 0) - (a.matches?.length || 0) || a.name.localeCompare(b.name, 'en', { numeric: true }));
 const card = c => {
   const sats = [...new Set(live(c).map(f => satOf(f.sat).name))];
-  return `<li><a class="satcard" href="#/sat/${encodeURIComponent(c.id)}">${logo(c)}<span><b><bdi>${esc(c.name)}</bdi></b><small>${esc([c.country, c.enc && ENC[c.enc], ...qualities(c)].filter(Boolean).join('، ') || 'بيانات القناة قيد الاستكمال')}</small><small>${sats.length ? `على ${esc(sats.join('، '))}` : c.type === 'stream' ? 'خدمة بث عبر الإنترنت' : 'لم تُوثق تردداتها بعد'}</small></span></a></li>`;
+  return `<li><a class="satcard" href="#/sat/${encodeURIComponent(c.id)}">${logo(c)}<span><b><bdi>${esc(c.name)}</bdi></b><small>${esc([c.country, c.enc && ENC[c.enc], ...qualities(c)].filter(Boolean).join('، ') || 'بيانات القناة قيد الاستكمال')}</small><small>${sats.length ? `على ${esc(sats.join('، '))}` : c.type === 'stream' ? 'خدمة بث عبر الإنترنت' : 'التردد غير موثق بعد'}</small></span></a></li>`;
 };
+const SHORT = { fta: 'مفتوحة', encrypted: 'مشفرة', mixed: 'مختلطة' };
+const chLink = c => `<a href="#/sat/${encodeURIComponent(c.id)}">${logo(c)}<bdi>${esc(c.name)}</bdi></a>`;
+const table = (title, heads, rows) => `<section class="sattable"><h2>${title}</h2><div class="scroll"><table class="plain"><thead><tr>${heads.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></section>`;
+const freqCell = f => `<bdi dir="ltr">${esc(`${f.freq} ${f.pol} ${f.sr}`)}</bdi><small class="${f.state}">${STATE_AR[f.state]}</small>`;
+// جدول لكل قمر، ثم جدول للقنوات التي لا تردد لها عندنا
 function listHtml() {
   const l = pick();
-  return `<p class="note">${l.length} قناة</p>${l.length ? `<ul class="satgrid">${l.slice(0, F.shown).map(card).join('')}</ul>` : '<p class="empty">لا توجد قناة بهذه المواصفات. غيّر البحث أو أزل أحد المرشحات.</p>'}${l.length > F.shown ? '<p class="row"><button class="btn" data-sat="more">المزيد من القنوات</button></p>' : ''}`;
+  if (!l.length) return '<p class="empty">لا توجد قناة بهذه المواصفات. غيّر البحث أو أزل أحد المرشحات.</p>';
+  const ids = F.sat ? [F.sat] : [...new Set([...base.satellites.map(s => s.id), ...l.flatMap(c => live(c).map(f => f.sat))])];
+  const bySat = ids.map(id => {
+    const s = satOf(id), rows = l.flatMap(c => live(c).filter(f => f.sat === id).map(f => [c, f])).sort((a, b) => a[0].name.localeCompare(b[0].name, 'en', { numeric: true }));
+    return rows.length ? table(`${esc(s.name)} <small><bdi dir="ltr">${esc(s.pos)}</bdi></small>`, ['القناة', 'التردد', 'البث'], rows.map(([c, f]) => `<tr><th scope="row">${chLink(c)}</th><td>${freqCell(f)}</td><td>${esc(SHORT[f.enc || c.enc] || '—')}<small>${esc(f.quality || c.quality || '')}</small></td></tr>`)) : '';
+  }).join('');
+  const rest = l.filter(c => !live(c).length);
+  return `<p class="note">${l.length} قناة</p>${bySat}${rest.length ? table('قنوات بلا تردد موثق وخدمات البث', ['القناة', 'الدولة', 'الاستقبال'], rest.slice(0, F.shown).map(c => `<tr><th scope="row">${chLink(c)}</th><td>${esc(c.country || '—')}</td><td>${c.type === 'stream' ? 'عبر الإنترنت' : 'التردد غير موثق'}</td></tr>`)) : ''}${rest.length > F.shown ? '<p class="row"><button class="btn" data-sat="more">المزيد من القنوات</button></p>' : ''}`;
 }
 const select = (k, label, options) => `<label>${label}<select data-satf="${k}"><option value="">الكل</option>${options.map(([v, t]) => `<option value="${esc(v)}" ${F[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
 const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y, 'ar')).map(v => [v, v]);
@@ -99,10 +111,10 @@ export function satPage(arg) {
   return arg ? channel(arg) : home();
 }
 const refresh = () => { const el = document.getElementById('satlist'); if (el) el.innerHTML = listHtml(); };
-addEventListener('input', e => { const k = e.target.dataset?.satf; if (!k) return; F[k] = e.target.value; F.shown = 60; refresh(); });
+addEventListener('input', e => { const k = e.target.dataset?.satf; if (!k) return; F[k] = e.target.value; F.shown = 40; refresh(); });
 addEventListener('click', e => {
   const b = e.target.closest?.('[data-sat]'); if (!b) return;
-  if (b.dataset.sat === 'more') { F.shown += 60; refresh(); }
-  if (b.dataset.sat === 'bysat') Object.assign(F, { q: '', country: '', league: '', enc: '', quality: '', sat: b.dataset.v, shown: 60 });
+  if (b.dataset.sat === 'more') { F.shown += 100; refresh(); }
+  if (b.dataset.sat === 'bysat') Object.assign(F, { q: '', country: '', league: '', enc: '', quality: '', sat: b.dataset.v, shown: 40 });
   if (b.dataset.sat === 'copy') navigator.clipboard?.writeText(b.dataset.v).then(() => { b.textContent = 'نُسخ'; });
 });

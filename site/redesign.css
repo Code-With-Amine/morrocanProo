@@ -248,3 +248,12 @@ h2{font-size:1.4rem}
 .records{list-style:none;margin:0;padding:0;display:grid;gap:8px}.records li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.records small{color:var(--soft);flex-basis:100%}
 .vchart{margin:0 0 10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.vchart svg{width:100%;height:auto;display:block}.vchart polyline{fill:none;stroke:var(--violet);stroke-width:3}.vchart circle{fill:var(--violet)}.vchart line{stroke:var(--line);stroke-width:2}.vchart text{font:700 16px var(--disp);text-anchor:middle;fill:currentColor}.vchart text.d{font-weight:400;font-size:13px}
 .cmp td{font:800 1.1rem var(--disp)}.cmp td.win{background:#E4F5EA;color:#14572F}.cmp thead .who{display:grid;justify-items:center;white-space:normal}.cmp thead small{display:none}
+
+.tabs.regions{flex-wrap:wrap}
+.sattable{margin:18px 0}.sattable h2{background:#2B0A5C;color:#fff;margin:0;padding:10px 14px;border-radius:12px 12px 0 0;font-size:1.05rem}.sattable h2 small{opacity:.8;font-weight:400}
+.sattable table{width:100%;border-collapse:collapse;background:#fff;font-size:.88rem}.sattable th,.sattable td{padding:9px 8px;border:0;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle;border-radius:0}
+.sattable thead th{background:#F1EAFF;font-size:.8rem}.sattable tbody th,.sattable tbody td{background:#fff}.sattable tbody tr:nth-child(even)>*{background:#FAF8FF}
+.sattable th[scope=row]{font-weight:600;width:42%}.sattable th[scope=row] a{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.sattable th[scope=row] a>*:first-child:not(bdi){width:34px;height:34px;flex:none}.sattable td bdi{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sattable small{display:block;font-size:.72rem;opacity:.75}.sattable small.pending{color:#8A5A00;opacity:1}.sattable small.confirmed{color:#0B7A43;opacity:1}
+.sattable thead th,.sattable tbody th,.sattable tbody td{color:var(--ink)}

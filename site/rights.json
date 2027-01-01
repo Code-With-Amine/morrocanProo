@@ -15,6 +15,9 @@
   "ksa.1": { "ch": ["ثمانية"], "src": "النهار العربي", "at": "2026–27" },
   "ger.1": { "ch": ["MBC", "شاهد"], "src": "صحف رياضية عربية", "at": "حتى 2027–28" },
   "eng.1": { "ch": ["beIN SPORTS"], "src": "صحف رياضية عربية", "at": "حتى 2027–28" },
+  "esp.1": { "ch": ["beIN SPORTS"], "src": "صحف رياضية عربية", "at": "حتى 2027–28" },
+  "fra.1": { "ch": ["beIN SPORTS"], "src": "صحف رياضية عربية", "at": "حتى 2028–29" },
+  "ita.1": { "ch": ["STARZPLAY"], "src": "365Scores", "at": "2026–27" },
   "uefa.champions": { "ch": ["beIN SPORTS"], "src": "مجموعة beIN", "at": "حتى 2027" },
   "uefa.europa": { "ch": ["beIN SPORTS"], "src": "مجموعة beIN", "at": "حتى 2027" },
   "uefa.europa.conf": { "ch": ["beIN SPORTS"], "src": "مجموعة beIN", "at": "حتى 2027" }
