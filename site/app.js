@@ -371,7 +371,8 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
   },
   watch: id => { loadDay(dayKey(Date.now())); return watchPage(id); },
   matches(arg) {
-    if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة</h1><p>اختر ما تريد متابعته.</p></div><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.filter(([cc]) => S.tvAll.some(m => hasNat(m, cc))).map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many}</span></a>`).join('')}</div>`;
+    if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة</h1><p>اختر ما تريد متابعته.</p></div><h2>الدوريات العربية: المباريات والقنوات</h2><div class="flaggrid">${[['eg', 'الدوري المصري'], ['ma', 'البطولة المغربية'], ['sa', 'الدوري السعودي'], ['dz', 'الدوري الجزائري'], ['tn', 'الدوري التونسي'], ['qa', 'دوري نجوم قطر'], ['ae', 'الدوري الإماراتي']].filter(([k]) => leagueHas(k)).map(([k, t]) => `<a href="#/league/${k}">${flag(k)}<span>${t}</span></a>`).join('')}</div>
+<h2>حسب المحترفين</h2><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.filter(([cc]) => S.tvAll.some(m => hasNat(m, cc))).map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many}</span></a>`).join('')}</div>`;
     if (arg !== 'all' && !/^n-/.test(arg)) return pages.match(arg);
     const nat = /^n-/.test(arg || '') ? arg.slice(2) : '', now = Date.now(), week = [-1, 0, 1, 2, 3, 4, 5, 6].map(i => now + i * DAY);
     // لكل جنسية: الأيام التي فيها مباريات فقط، ونفتح على أقرب يوم قادم
