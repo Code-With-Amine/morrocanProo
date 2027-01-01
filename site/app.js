@@ -9,6 +9,7 @@ import { scene, sceneCredit } from './scenes.js';
 import { SCENES } from './scenes-list.js';
 import { setup, livePage, watchPage, refreshWatch, watchTitle, watchLink, wire } from './live-page.js';
 import { matchTabs, mpClick, wireMatch, rightsLine } from './match-page.js';
+import { wireHub, hubPage } from './hub-page.js';
 import { wireSat, satPage, satLink } from './sat-page.js';
 import { wireCommunity, accountPage, communityPage, predictionsPage, memberPage, storyLike } from './community-pages.js';
 import { photosPage, strip as photoStrip, kindName } from './photos-page.js';
@@ -393,6 +394,7 @@ ${list.length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جا�
   stats: () => statsPage(),
   community: a => communityPage(a),
   sat: a => satPage(a),
+  data: a => hubPage(a),
   predictions: a => predictionsPage(a),
   account: () => accountPage(),
   member: a => memberPage(a),
@@ -633,12 +635,13 @@ ${Object.entries(m.pos).map(([cc, [x, y]]) => { const [dx, dy] = area === 'arab'
 }
 
 // ---------- مسار التنقل وزر الرجوع إلى الصفحة الأم ----------
-const TITLES = { sat: 'SAT GUIDE', community: 'المجتمع', predictions: 'توقعات المباريات', account: 'حسابي', member: 'ملف عضو', stats: 'الإحصائيات', photos: 'أرشيف الصور', live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
+const TITLES = { data: 'مركز البيانات', sat: 'SAT GUIDE', community: 'المجتمع', predictions: 'توقعات المباريات', account: 'حسابي', member: 'ملف عضو', stats: 'الإحصائيات', photos: 'أرشيف الصور', live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
 const EUROKEYS = ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den'];
 // سلسلة الصفحات الأم للمسار الحالي: [[العنوان، الرابط]…]
 function trail(page, arg = '') {
   if (!page) return [];
   const root = p => [TITLES[p] || p, `#/${p}`], t = [['الرئيسية', '#/']];
+  if (page === 'data' && arg) return [...t, root('data'), [/^p-/.test(arg) ? 'لاعب' : /^c-/.test(arg) ? 'نادٍ' : '', '']].filter(x => x[0]);
   if (page === 'sat' && arg) return [...t, root('sat'), [arg === 'guide' ? 'دليل الالتقاط' : arg === 'sats' ? 'الأقمار' : 'قناة', '']];
   if (page === 'predictions') return [...t, ['توقعات المباريات', arg ? '#/predictions' : '']];
   if (page === 'community' && arg) return [...t, root('community'), ['منشور', '']];
@@ -831,6 +834,7 @@ function render(keep) {
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
   if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && (i.dataset.f || 0) < 2) { const n = +(i.dataset.f || 0); const a = !n && i.dataset.a && S.all.find(x => String(x.id) === i.dataset.a); i.dataset.f = n + 1; i.src = a ? scene(a) : 'img/pitch.svg'; const cap = a && i.parentNode.querySelector('figcaption'); if (cap) cap.innerHTML = sceneCredit(a); } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
 wireCommunity({ teamAr, redraw: () => { if (/^#\/(community|predictions|account|member|story)/.test(location.hash)) render(); } });
+wireHub({ teamAr, vote: () => S.vote, names: () => Object.fromEntries([...S.players, ...S.arabs || []].filter(p => p.ar).map(p => [p.name, p.ar])), redraw: () => { if (/^#\/data/.test(location.hash)) render(); } });
 wireSat({ logo: logoOf, matches: () => S.tvAll, vote: () => S.vote, redraw: () => { if (/^#\/sat/.test(location.hash)) render(); },
   line: m => `<b><bdi>${esc(teamName(m, m.home))}</bdi> - <bdi>${esc(teamName(m, m.away))}</bdi></b><small>${D.format(new Date(m.date))}، ${T.format(new Date(m.date))} · ${esc(m.league)}</small>` });
 wireMatch({ S, crest, teamName, people, tv, face, flag, natOf, byId });

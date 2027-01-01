@@ -199,6 +199,27 @@ function votes_() {
   return out;
 }
 
+// ---------- مركز البيانات: قيم وأسعار وعقود، كل سجل بمصدره ----------
+const HUB = ['id', 'json', 'date'];
+const hubRows_ = () => tab_('Hub', HUB).getDataRange().getDisplayValues();
+const hub_ = () => hubRows_().slice(1).map(r => { try { return JSON.parse(r[1]); } catch (e) { return null; } }).filter(Boolean);
+function adminHub_(q) {
+  if (q.op === 'save') {
+    const x = q.item || {}, day = /^\d{4}-\d\d-\d\d$/;
+    if (!/^\d{1,12}$/.test(x.player) || ['value', 'fee', 'contract'].indexOf(x.kind) < 0) return { ok: false, error: 'سجل غير صالح' };
+    if (!/^https:\/\/[^\s"'<>]+$/.test(x.source) || !day.test(x.date) || ['official', 'press', 'estimate'].indexOf(x.trust) < 0) return { ok: false, error: 'المصدر (https) والتاريخ ودرجة الموثوقية مطلوبة' };
+    if (x.kind === 'contract' ? !day.test(x.until) : !(x.amount > 0 && x.amount < 2e9)) return { ok: false, error: 'أدخل المبلغ أو تاريخ نهاية العقد' };
+    const item = { id: Utilities.getUuid(), player: String(x.player), name: clean_(x.name, 80), kind: x.kind, amount: Number(x.amount) || 0, until: x.kind === 'contract' ? x.until : '', from: clean_(x.from, 12), to: clean_(x.to, 12), date: x.date, source: String(x.source).slice(0, 400), trust: x.trust };
+    const sheet = tab_('Hub', HUB);
+    sheet.getRange(sheet.getLastRow() + 1, 1, 1, HUB.length).setNumberFormat('@').setValues([[item.id, JSON.stringify(item), new Date().toISOString()]]);
+  } else if (q.op === 'delete') {
+    const i = hubRows_().findIndex((r, n) => n > 0 && r[0] === String(q.id));
+    if (i > 0) tab_('Hub', HUB).deleteRow(i + 1);
+  }
+  SpreadsheetApp.flush();
+  return { ok: true, hub: hub_() };
+}
+
 // ---------- SAT GUIDE ----------
 const SAT = ['id', 'kind', 'json', 'date'];
 const satRows_ = () => tab_('Sat', SAT).getDataRange().getDisplayValues();
@@ -234,6 +255,7 @@ function adminSat_(q) {
 function doGet(e) {
   const p = e.parameter;
   if (p.q === 'sat') return json_({ sat: sat_() });
+  if (p.q === 'hub') return json_({ hub: hub_() });
   if (String(p.q).indexOf('c.') === 0 && READ[p.q.slice(2)]) return json_(READ[p.q.slice(2)](p));
   if (p.q === 'news') {
     const ok = approved_();
@@ -300,6 +322,7 @@ function doPost(e) {
   try {
     const news = tab_('News', NEWS);
     if (q.action === 'a.sat') return json_(adminSat_(q));
+    if (q.action === 'a.hub') return json_(adminHub_(q));
     if (String(q.action).indexOf('a.') === 0) { try { return json_(adminCommunity_(q)); } catch (err) { return json_({ ok: false, error: err.message }); } }
     if (q.action === 'add') {
       const p = q.post || {};

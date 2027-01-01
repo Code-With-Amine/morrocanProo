@@ -1,5 +1,6 @@
 import { SECTIONS, LEAGUE_NEWS, ARABL } from './sections.js';
 import { NATS } from './nats.js';
+import { hubPanel } from './admin-hub.js';
 import { satPanel } from './admin-sat.js';
 import { communityPanel } from './admin-community.js';
 import { livePanel, liveSubmit, liveClick } from './admin-live.js';
@@ -47,7 +48,7 @@ async function fromSite(data) {
   app.querySelector('form.fix').scrollIntoView();
 }
 function panel({ news, messages = [], stats, visits, pending, approved, comments, live }) {
-  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn ghost" href="#new">✍️ اكتب مقالة جديدة</a> <a class="btn ghost" href="#live">YallahPro Live</a> <a class="btn ghost" href="#community">المجتمع والتوقعات</a> <a class="btn ghost" href="#satadmin">SAT GUIDE</a></p>
+  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn ghost" href="#new">✍️ اكتب مقالة جديدة</a> <a class="btn ghost" href="#live">YallahPro Live</a> <a class="btn ghost" href="#community">المجتمع والتوقعات</a> <a class="btn ghost" href="#satadmin">SAT GUIDE</a> <a class="btn ghost" href="#hubadmin">القيم والصفقات</a></p>
 <form class="draft post" id="new"><h2>منشور جديد</h2>
 <label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>
 <label>العنوان<input type="text" name="title" required maxlength="200"></label><label>النص<textarea name="text" required></textarea></label>
@@ -71,10 +72,11 @@ ${review(pending, approved, comments)}
 <label>القيمة باليورو<input type="number" name="value" required min="1000" step="1000" dir="ltr"></label><div class="row"><button class="go">حفظ</button></div></form>
 <h2>رسائل الزوار (${messages.length})</h2>${messages.map(m => `<div class="draft"><b>${esc(m.name)}</b><small>${esc(m.reply)}</small><p>${esc(m.message)}</p></div>`).join('') || '<p class="empty">لا توجد رسائل.</p>'}
 <h2>منشوراتي (${news.length})</h2>${news.map(n => `<form class="draft"><b>${esc(n.title)}</b><small>${esc(SECTIONS[n.section] || n.section)}</small><div class="row"><button class="no-go" type="button" data-del="${esc(n.id)}">حذف</button></div></form>`).join('') || '<p class="empty">لم تنشر شيئاً بعد.</p>'}
-<section id="live" class="yladmin"></section><section id="community"></section><section id="satadmin"></section>`;
+<section id="live" class="yladmin"></section><section id="community"></section><section id="satadmin"></section><section id="hubadmin"></section>`;
   livePanel(app.querySelector('#live'), live);
   communityPanel(app.querySelector('#community'), send);
   satPanel(app.querySelector('#satadmin'), send);
+  hubPanel(app.querySelector('#hubadmin'), send);
 }
 async function run(button, body, done, at) {
   if (button) button.disabled = true;
@@ -92,7 +94,7 @@ async function shrink(file) {
   return c.toDataURL('image/jpeg', .82);
 }
 app.addEventListener('submit', async e => {
-  if (e.target.closest('#community, #satadmin')) return;
+  if (e.target.closest('#community, #satadmin, #hubadmin')) return;
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target)), b = e.target.querySelector('button');
   const item = liveSubmit(e.target, f); if (item) return item.error ? say(item.error) : run(b, { action: 'live', ...item }, 'حُفظ. يسري في الموقع خلال دقيقتين على الأكثر.', '#live');
@@ -110,7 +112,7 @@ app.addEventListener('submit', async e => {
   }
 });
 app.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.closest('#community, #satadmin')) return;
+  const b = e.target.closest('button'); if (!b || b.closest('#community, #satadmin, #hubadmin')) return;
   const lv = liveClick(b); if (lv) return run(b, { action: 'live', ...lv }, lv.item.status === 'off' ? 'أُوقف البث. يختفي من الموقع خلال دقيقتين على الأكثر.' : 'حُفظ.', '#live');
   if ('out' in b.dataset) { sessionStorage.removeItem('admin'); localStorage.removeItem('adminMode'); who = null; say(''); gate(); }
   if (b.dataset.ok) run(b, { action: 'approve', id: b.dataset.ok }, 'نُشرت.');

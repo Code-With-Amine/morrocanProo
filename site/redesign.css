@@ -239,3 +239,12 @@ h2{font-size:1.4rem}
 .feed .fstate b{display:inline-block;border-radius:6px;padding:2px 8px;background:#FFE08A;color:#4A3700}.feed.confirmed .fstate b{background:#1F7A43;color:#fff}.feed.archived{opacity:.65}
 .steps li{margin-bottom:6px}.satmatches{list-style:none;padding:0;display:grid;gap:8px}.satmatches a{display:grid;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:inherit}
 .satfacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:12px 0}.satfacts div{background:#F1EAFF;border-radius:10px;padding:10px;min-width:0;overflow-wrap:anywhere}.satfacts dt{font-size:.8rem;color:var(--soft)}.satfacts dd{margin:0;font-weight:800}
+
+/* مركز البيانات */
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}.plist li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:0}.plist .who{flex:1;min-width:0}.plist .who span:last-child{display:grid;min-width:0}.plist .who b,.plist .who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plist .who small{color:var(--soft);font-weight:400}
+.pstats{display:grid;justify-items:center;min-width:34px}.pstats b{font:800 1.05rem var(--disp)}.pstats small{font-size:.7rem;color:var(--soft)}.pstats.val b{white-space:nowrap}
+@media (max-width:480px){.plist li{flex-wrap:wrap;row-gap:4px}.plist .who{flex-basis:100%}.plist .pstats{display:flex;gap:4px;align-items:baseline}}
+.phead{display:flex;align-items:center;gap:14px}.phead .face{width:96px;height:96px;font-size:2rem}.phead h1{margin:0}.crest{width:24px;height:24px;object-fit:contain;vertical-align:middle}
+.records{list-style:none;margin:0;padding:0;display:grid;gap:8px}.records li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.records small{color:var(--soft);flex-basis:100%}
+.vchart{margin:0 0 10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.vchart svg{width:100%;height:auto;display:block}.vchart polyline{fill:none;stroke:var(--violet);stroke-width:3}.vchart circle{fill:var(--violet)}.vchart line{stroke:var(--line);stroke-width:2}.vchart text{font:700 16px var(--disp);text-anchor:middle;fill:currentColor}.vchart text.d{font-weight:400;font-size:13px}
+.cmp td{font:800 1.1rem var(--disp)}.cmp td.win{background:#E4F5EA;color:#14572F}.cmp thead .who{display:grid;justify-items:center;white-space:normal}.cmp thead small{display:none}

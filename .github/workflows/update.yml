@@ -26,7 +26,7 @@ jobs:
       - name: استرجاع آخر البيانات المنشورة
         run: |
           if git fetch --depth=1 origin gh-pages; then
-            for f in players matches articles names meta logos photos leagues talents arab market arabs slugs transfers rounds squads gallery live pros arabgames ids library stats sat-feeds; do
+            for f in players matches articles names meta logos photos leagues talents arab market arabs slugs transfers rounds squads gallery live pros arabgames ids library stats sat-feeds hub; do
               git show FETCH_HEAD:data/$f.json > /tmp/f.json 2>/dev/null && cp /tmp/f.json site/data/$f.json || true
             done
           fi
@@ -43,6 +43,9 @@ jobs:
       - name: ترددات SAT GUIDE (مرة في الأسبوع)
         continue-on-error: true
         run: node scripts/satsync.mjs
+      - name: مركز البيانات (قوائم الأندية مرة في الأسبوع)
+        continue-on-error: true
+        run: node scripts/datahub.mjs
       - name: صفحات المقالات وخريطة الموقع
         run: node scripts/seo.mjs
       - name: نشر
