@@ -14,7 +14,16 @@ const FIXES = ['id', 'title', 'text', 'hidden', 'date'];
 const SCORERS = ['league', 'name', 'team', 'goals', 'date'];
 const NEWS = ['section', 'title', 'text', 'photo', 'video', 'league', 'source', 'date', 'published', 'id', 'nat', 'cat', 'age', 'club'];
 
+// YallahPro Live: مصادر البث وتراخيصها، والمباريات، وسجل التحقق من الحقوق
+const LIVE_SOURCES = ['id', 'kind', 'name', 'owner', 'url', 'channel', 'match', 'comp', 'rights', 'regions', 'until', 'status', 'date'];
+const LIVE_STREAMS = ['id', 'match', 'source', 'url', 'title', 'home', 'away', 'comp', 'start', 'rights', 'regions', 'until', 'status', 'date'];
+// الملاحظات تُكتب في السجل فقط، ولا تُرسل إلى الزوار
+const LIVE_LOG = ['date', 'kind', 'id', 'name', 'rights', 'status', 'until', 'note'];
+
 function setup() {
+  tab_('LiveSources', LIVE_SOURCES);
+  tab_('LiveStreams', LIVE_STREAMS);
+  tab_('LiveLog', LIVE_LOG);
   const news = tab_('News', NEWS);
   news.getRange(1, 1, 1, NEWS.length).setValues([NEWS]);
   news.getRange(1, 1, news.getMaxRows(), NEWS.length).setNumberFormat('@');
@@ -141,8 +150,27 @@ function visits_() {
   rows_('Users', USERS).forEach(r => { names[r.visitor] = r.name; });
   return rows_('Visits', VISITS).slice(-300).reverse().map(r => ({ day: r.day, name: names[r.visitor] || '', seconds: +r.seconds || 0, visitor: r.visitor.replace(/^u/, '').slice(0, 6) }));
 }
+const live_ = () => ({ sources: rows_('LiveSources', LIVE_SOURCES).filter(r => r.id), streams: rows_('LiveStreams', LIVE_STREAMS).filter(r => r.id).slice(-300) });
+// إضافة أو تعديل: خانة غير مرسلة تبقى كما هي، وكل تغيير يُكتب في السجل
+function saveLive_(kind, item) {
+  const source = kind === 'source', name = source ? 'LiveSources' : 'LiveStreams', head = source ? LIVE_SOURCES : LIVE_STREAMS;
+  const id = clean_(item && item.id, 60);
+  if (!/^[\w-]{2,60}$/.test(id)) throw new Error('رقم غير صالح');
+  if (item.url && !/^https:\/\//.test(item.url)) throw new Error('الرابط يجب أن يبدأ بـ https');
+  if (item.rights && ['commercial', 'noncommercial', 'external', 'unverified'].indexOf(item.rights) < 0) throw new Error('حالة الترخيص غير صالحة');
+  if (item.status && ['on', 'off', 'pending'].indexOf(item.status) < 0) throw new Error('الحالة غير صالحة');
+  if (item.until && !/^\d{4}-\d{2}-\d{2}$/.test(item.until)) throw new Error('تاريخ الانتهاء غير صالح');
+  const sheet = tab_(name, head), rows = sheet.getDataRange().getDisplayValues(), i = rows.findIndex((r, n) => n > 0 && r[0] === id);
+  const old = i > 0 ? head.reduce((o, k, n) => (o[k] = rows[i][n], o), {}) : {};
+  const row = Object.assign({}, old);
+  head.forEach(k => { if (item[k] !== undefined) row[k] = clean_(item[k], 500); });
+  row.id = id; row.date = new Date().toISOString();
+  const at = i > 0 ? i + 1 : sheet.getLastRow() + 1;
+  sheet.getRange(at, 1, 1, head.length).setNumberFormat('@').setValues([head.map(k => safe_(row[k]))]);
+  tab_('LiveLog', LIVE_LOG).appendRow([row.date, source ? 'مصدر' : 'بث', id, row.name || row.title || (row.home ? row.home + ' - ' + row.away : ''), row.rights, row.status, row.until, clean_(item.note, 300)].map(safe_));
+}
 const admin_ = () => ({
-  ok: true, news: rows_('News', NEWS).filter(r => r.title).slice(-60).reverse(), messages: rows_('Messages', ['date', 'name', 'reply', 'message']).slice(-30).reverse(), stats: stats_(),
+  ok: true, live: Object.assign(live_(), { log: rows_('LiveLog', LIVE_LOG).slice(-100).reverse() }), news: rows_('News', NEWS).filter(r => r.title).slice(-60).reverse(), messages: rows_('Messages', ['date', 'name', 'reply', 'message']).slice(-30).reverse(), stats: stats_(),
   visits: visits_(), fixes: rows_('Fixes', FIXES).filter(r => r.id), pending: rows_('Suggestions', SUGGEST).filter(r => r.status === 'pending').slice(-50).reverse(), approved: approved_(), comments: rows_('Comments', COMMENTS).slice(-50).reverse(),
 });
 
@@ -173,7 +201,7 @@ function doGet(e) {
   const p = e.parameter;
   if (p.q === 'news') {
     const ok = approved_();
-    return json_({ news: rows_('News', NEWS).filter(r => r.title && r.published === 'yes').slice(-1000), fixes: rows_('Fixes', FIXES).filter(r => r.id), scorers: rows_('Scorers', SCORERS).filter(r => r.name), values: rows_('Values', ['player', 'value']), talents: ok.filter(x => x.kind === 'talent'), fans: ok.filter(x => x.kind === 'fan') });
+    return json_({ live: live_(), news: rows_('News', NEWS).filter(r => r.title && r.published === 'yes').slice(-1000), fixes: rows_('Fixes', FIXES).filter(r => r.id), scorers: rows_('Scorers', SCORERS).filter(r => r.name), values: rows_('Values', ['player', 'value']), talents: ok.filter(x => x.kind === 'talent'), fans: ok.filter(x => x.kind === 'fan') });
   }
   if (p.q === 'comments') return json_({ comments: rows_('Comments', COMMENTS).filter(r => r.article === p.article).slice(-200).map(r => ({ name: r.name, text: r.text, date: r.date })) });
   const week = p.week || '', club = p.club || '';
@@ -264,6 +292,8 @@ function doPost(e) {
       const sheet = tab_('Comments', COMMENTS), ids = sheet.getDataRange().getDisplayValues().map(r => r[COMMENTS.indexOf('id')]);
       const i = ids.indexOf(String(q.id));
       if (i > 0) sheet.deleteRow(i + 1);
+    } else if (q.action === 'live') {
+      try { saveLive_(q.kind, q.item); } catch (err) { return json_({ ok: false, error: err.message }); }
     } else if (q.action === 'value') {
       const sheet = tab_('Values', ['player', 'value']), names = sheet.getDataRange().getDisplayValues().map(r => r[0]);
       const i = names.indexOf(String(q.player)), v = Number(q.value);

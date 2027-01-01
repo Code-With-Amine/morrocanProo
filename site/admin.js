@@ -1,5 +1,6 @@
 import { SECTIONS, LEAGUE_NEWS, ARABL } from './sections.js';
 import { NATS } from './nats.js';
+import { livePanel, liveSubmit, liveClick } from './admin-live.js';
 // لوحة الإدارة: البريد وكلمة المرور يتحقق منهما سكريبت Google Sheet (الرابط في api.json)
 const app = document.querySelector('#app'), msg = document.querySelector('#msg');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -43,8 +44,8 @@ async function fromSite(data) {
 <label class="check"><input type="checkbox" name="hidden" value="1" ${old?.hidden === 'yes' ? 'checked' : ''}> أخفِ هذا الخبر من الموقع</label><div class="row"><button class="go">حفظ التصحيح</button></div></form>`);
   app.querySelector('form.fix').scrollIntoView();
 }
-function panel({ news, messages = [], stats, visits, pending, approved, comments }) {
-  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn ghost" href="#new">✍️ اكتب مقالة جديدة</a></p>
+function panel({ news, messages = [], stats, visits, pending, approved, comments, live }) {
+  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn ghost" href="#new">✍️ اكتب مقالة جديدة</a> <a class="btn ghost" href="#live">YallahPro Live</a></p>
 <form class="draft post" id="new"><h2>منشور جديد</h2>
 <label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>
 <label>العنوان<input type="text" name="title" required maxlength="200"></label><label>النص<textarea name="text" required></textarea></label>
@@ -67,11 +68,13 @@ ${review(pending, approved, comments)}
 <form class="draft value"><h2>تحديث قيمة لاعب في البورصة</h2><label>اسم اللاعب بالإنجليزية كما في Transfermarkt<input type="text" name="player" required dir="ltr"></label>
 <label>القيمة باليورو<input type="number" name="value" required min="1000" step="1000" dir="ltr"></label><div class="row"><button class="go">حفظ</button></div></form>
 <h2>رسائل الزوار (${messages.length})</h2>${messages.map(m => `<div class="draft"><b>${esc(m.name)}</b><small>${esc(m.reply)}</small><p>${esc(m.message)}</p></div>`).join('') || '<p class="empty">لا توجد رسائل.</p>'}
-<h2>منشوراتي (${news.length})</h2>${news.map(n => `<form class="draft"><b>${esc(n.title)}</b><small>${esc(SECTIONS[n.section] || n.section)}</small><div class="row"><button class="no-go" type="button" data-del="${esc(n.id)}">حذف</button></div></form>`).join('') || '<p class="empty">لم تنشر شيئاً بعد.</p>'}`;
+<h2>منشوراتي (${news.length})</h2>${news.map(n => `<form class="draft"><b>${esc(n.title)}</b><small>${esc(SECTIONS[n.section] || n.section)}</small><div class="row"><button class="no-go" type="button" data-del="${esc(n.id)}">حذف</button></div></form>`).join('') || '<p class="empty">لم تنشر شيئاً بعد.</p>'}
+<section id="live" class="yladmin"></section>`;
+  livePanel(app.querySelector('#live'), live);
 }
-async function run(button, body, done) {
+async function run(button, body, done, at) {
   if (button) button.disabled = true;
-  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); localStorage.setItem('adminMode', '1'); panel(r); say(done); scrollTo(0, 0); await fromSite(r); }
+  try { const r = await send(body); sessionStorage.setItem('admin', JSON.stringify(who)); localStorage.setItem('adminMode', '1'); panel(r); say(done); if (at) { app.querySelector(at)?.scrollIntoView(); app.querySelector(at)?.insertAdjacentHTML('afterbegin', `<p class="empty" role="status">${esc(done)}</p>`); } else scrollTo(0, 0); await fromSite(r); }
   catch (e) {
     say(e instanceof TypeError || e instanceof SyntaxError ? 'تعذر الاتصال بالخادم. تأكد من رابط Web app.' : e.message);
     if (button) button.disabled = false; else { who = null; gate(); }
@@ -87,6 +90,7 @@ async function shrink(file) {
 app.addEventListener('submit', async e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target)), b = e.target.querySelector('button');
+  const item = liveSubmit(e.target, f); if (item) return item.error ? say(item.error) : run(b, { action: 'live', ...item }, 'حُفظ. يسري في الموقع خلال دقيقتين على الأكثر.', '#live');
   if (e.target.classList.contains('gate')) { who = f; run(b, { action: 'list' }, ''); }
   else if (e.target.classList.contains('fix')) run(b, { action: 'fix', id: e.target.dataset.id, ...f }, 'حُفظ التصحيح. يظهر في الموقع عند تحديث الصفحة.');
   else if (e.target.classList.contains('scorer')) run(b, { action: 'scorer', ...f }, 'حُفظ. يظهر في صفحة الهدافين عند تحديث الموقع.');
@@ -102,6 +106,7 @@ app.addEventListener('submit', async e => {
 });
 app.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  const lv = liveClick(b); if (lv) return run(b, { action: 'live', ...lv }, lv.item.status === 'off' ? 'أُوقف البث. يختفي من الموقع خلال دقيقتين على الأكثر.' : 'حُفظ.', '#live');
   if ('out' in b.dataset) { sessionStorage.removeItem('admin'); localStorage.removeItem('adminMode'); who = null; say(''); gate(); }
   if (b.dataset.ok) run(b, { action: 'approve', id: b.dataset.ok }, 'نُشرت.');
   if (b.dataset.no) run(b, { action: 'reject', id: b.dataset.no }, 'رُفضت.');

@@ -26,7 +26,7 @@ jobs:
       - name: استرجاع آخر البيانات المنشورة
         run: |
           if git fetch --depth=1 origin gh-pages; then
-            for f in players matches articles names meta logos photos leagues talents arab market arabs slugs transfers rounds squads gallery; do
+            for f in players matches articles names meta logos photos leagues talents arab market arabs slugs transfers rounds squads gallery live; do
               git show FETCH_HEAD:data/$f.json > /tmp/f.json 2>/dev/null && cp /tmp/f.json site/data/$f.json || true
             done
           fi
@@ -35,6 +35,11 @@ jobs:
           FULL: ${{ inputs.full && '1' || '0' }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/update.mjs
+      - name: YallahPro Live (اكتشاف البثوث الرسمية والتحقق من حقوقها)
+        continue-on-error: true
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: node scripts/live.mjs
       - name: صفحات المقالات وخريطة الموقع
         run: node scripts/seo.mjs
       - name: نشر

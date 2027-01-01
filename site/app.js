@@ -7,6 +7,7 @@ import { TACTICS, ACADEMY } from './library.js';
 import { gameClick } from './games.js';
 import { playYt, clip, videos } from './video.js';
 import { art } from './art.js';
+import { setup, livePage, watchPage, refreshWatch, watchTitle, watchLink, wire } from './live-page.js';
 import { stadiumsPage, stadiumName, cinema } from './stadiums.js';
 import { skillsPage } from './skills.js';
 import { paged, commentsBox, mount, talentForm, fanForm } from './community.js';
@@ -45,7 +46,7 @@ async function pull(cached) {
   // قيم يحدّثها صاحب الموقع بيده في values.json وتسبق قيم المجموعة
   const raw = f => fetch(f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
   // كل الملفات تُطلب معاً لا واحداً بعد الآخر
-  const early = Object.fromEntries(['values.json', 'api.json', 'talents-hand.json', 'teams-ar.json', 'teams-arab.json', 'videos.json', 'live-streams.json', 'transfers-hand.json', 'data/squads.json', 'data/transfers.json', 'data/slugs.json'].map(f => [f, raw(f)]));
+  const early = Object.fromEntries(['values.json', 'api.json', 'talents-hand.json', 'teams-ar.json', 'teams-arab.json', 'videos.json', 'live-streams.json', 'live-sources.json', 'data/live.json', 'transfers-hand.json', 'data/squads.json', 'data/transfers.json', 'data/slugs.json'].map(f => [f, raw(f)]));
   const read = f => early[f] || raw(f);
   const hand = Object.assign({}, ...await Promise.all(['values.json'].map(read)));
   const j = f => fetch(`data/${f}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
@@ -81,6 +82,8 @@ async function pull(cached) {
   // بثوث رسمية من أصحاب الحقوق فقط: [{ "v": "معرف فيديو يوتيوب", "t": "العنوان", "until": "تاريخ الانتهاء" }]
   const streams = await read('live-streams.json');
   S.streams = Array.isArray(streams) ? streams : [];
+  const lv = await read('data/live.json'), ls = await read('live-sources.json');
+  S.live = lv.streams ? lv : null; S.liveSources = Array.isArray(ls) ? ls : []; if (own?.live) S.ownLive = own.live; else S.ownLive ||= lv.hand;
   S.deals = { done: [], rumours: [], ...await read('transfers-hand.json') };
   if (!S.map) S.map = await fetch('map.json').then(r => r.json()).catch(() => null);
   if (m) { S.tvAll = m.events; S.matches = S.tvAll.filter(x => x.players.length || x.national || /^tsdb\.(ma|eg)$/.test(x.slug)); S.updated = m.updated; }
@@ -283,7 +286,7 @@ async function loadDay(day, slug = 'all') {
     const ymd = t => t.toISOString().slice(0, 10).replaceAll('-', ''), d = new Date(`${day}T00:00:00Z`);
     const got = await Promise.all([new Date(+d - DAY), d].map(x => fetch(`${API}/${slug}/scoreboard?dates=${ymd(x)}&limit=900`).then(r => r.json())));
     S.dayEvents[day] = [...new Map(got.flatMap(j => j.events || []).filter(e => dayKey(e.date) === day).map(e => [e.id, card_(e)])).values()];
-    if (/^#\/(match|matches)/.test(location.hash)) render();
+    if (/^#\/(match|matches|live|watch)/.test(location.hash)) render(/^#\/(live|watch)/.test(location.hash));
   } catch { S.dayEvents[day] ||= []; }
 }
 const ORDER = ['fifa.world', 'uefa.champions', 'tsdb.ma', 'tsdb.eg', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.europa', 'caf.champions', 'afc.champions', 'ksa.1', 'tsdb.dz', 'tsdb.tn', 'tsdb.qa', 'tsdb.ae', 'tsdb.iq', 'ned.1', 'por.1', 'tur.1', 'bel.1'];
@@ -335,16 +338,11 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
   },
   live() {
     loadDay(dayKey(Date.now()));
-    const today = dayKey(Date.now()), extra = S.dayEvents[today] || [], by = new Map(extra.map(m => [m.id, m]));
-    for (const m of S.tvAll) if (dayKey(m.date) === today || isLive(m)) by.set(m.id, { ...m, ...by.get(m.id), tv: m.tv, players: m.players });
-    const all = [...by.values()], now = all.filter(isLive), next = all.filter(m => !isLive(m) && m.state !== 'post' && !OFF[m.status] && +new Date(m.date) > Date.now()).filter(m => m.tv || strength(m.slug) < ORDER.length);
     const ways = [['https://www.tod.tv', 'TOD', 'المنصة الرسمية لقنوات beIN'], ['https://snrtlive.ma', 'SNRT Live', 'القنوات المغربية، ومنها الرياضية'], ['https://thmanyah.com', 'ثمانية', 'ناقل الدوري السعودي']];
-    return `<div class="page"><h1>مباشر الآن</h1><p>النتائج تتحدث تلقائياً. اضغط على المباراة لمعرفة القنوات الناقلة.</p></div>
-${videos((S.streams || []).filter(x => !x.until || +new Date(x.until) > Date.now()))}
-${now.length ? leagueBlocks(now) : none('لا توجد مباراة جارية الآن.')}
-${next.length ? `<div class="head block"><h2>لاحقاً اليوم</h2><a href="#/matches/all">كل المباريات</a></div>${leagueBlocks(next)}` : ''}
-<div class="head block"><h2>أين تشاهد بشكل رسمي</h2></div><div class="doors">${ways.map(([h, t, d]) => `<a href="${h}" target="_blank" rel="noopener"><b>${t}</b><span>${d}</span></a>`).join('')}</div><p class="note">قد تحتاج المنصة إلى اشتراك، ويختلف توفرها حسب بلدك. يعرض الموقع داخل صفحاته البث الرسمي الذي يسمح أصحابه بتضمينه فقط.</p>`;
+    return `${livePage(videos((S.streams || []).filter(x => !x.until || +new Date(x.until) > Date.now())))}
+<div class="head block"><h2>منصات رسمية أخرى</h2><a href="#/matches/all">كل المباريات والقنوات</a></div><div class="doors">${ways.map(([h, t, d]) => `<a href="${h}" target="_blank" rel="noopener"><b>${t}</b><span>${d}</span></a>`).join('')}</div><p class="note">قد تحتاج المنصة إلى اشتراك، ويختلف توفرها حسب بلدك.</p>`;
   },
+  watch: id => { loadDay(dayKey(Date.now())); return watchPage(id); },
   matches(arg) {
     if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة</h1><p>اختر ما تريد متابعته.</p></div><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many}</span></a>`).join('')}</div>`;
     if (arg !== 'all' && !/^n-/.test(arg)) return pages.match(arg);
@@ -367,7 +365,7 @@ ${list.length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جا�
     if (!m) return none('هذه المباراة غير متوفرة. <a class="link" href="#/matches">كل المباريات</a>');
     const ev = Object.values(S.dayEvents).flat().find(x => x.id === id);
     loadDay(dayKey(m.date));
-    return `<div class="matchpage"><div class="when">${league(m.slug, m.league)}<span>${D.format(new Date(m.date))}</span></div><ol class="mlist">${matchRow({ ...m, details: ev?.details }, '', true)}</ol>${m.players?.length ? people(m) : ''}${m.tv ? tv(m) : none('لم تُعلن قناة ناقلة لهذه المباراة بعد.')}</div>`;
+    return `<div class="matchpage"><div class="when">${league(m.slug, m.league)}<span>${D.format(new Date(m.date))}</span></div><ol class="mlist">${matchRow({ ...m, details: ev?.details }, '', true)}</ol>${watchLink(m.id)}${m.players?.length ? people(m) : ''}${m.tv ? tv(m) : none('لم تُعلن قناة ناقلة لهذه المباراة بعد.')}</div>`;
   },
   guide(arg) {
     if (!arg) return `<div class="page"><h1>دليل المحترفين</h1><p>اختر الجنسية. اللاعبون خارج بلدانهم حسب قوائم ESPN.</p></div><div class="flaggrid">${NATS.map(([c, l]) => `<a href="#/guide/n-${c}">${flag(c)}<span>${l} (${prosOf(c).length})</span></a>`).join('')}</div>`;
@@ -578,7 +576,7 @@ ${Object.entries(m.pos).map(([cc, [x, y]]) => { const [dx, dy] = area === 'arab'
 }
 
 // ---------- مسار التنقل وزر الرجوع إلى الصفحة الأم ----------
-const TITLES = { live: 'مباشر', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
+const TITLES = { live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
 const EUROKEYS = ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den'];
 // سلسلة الصفحات الأم للمسار الحالي: [[العنوان، الرابط]…]
 function trail(page, arg = '') {
@@ -736,13 +734,15 @@ function shootout(code) {
 function render(keep) {
   const [, p = '', raw] = location.hash.split('?')[0].split('/'), page = pages[p] ? p : '', arg = raw && decodeURIComponent(raw);
   // لا نعيد رسم الصفحات الثابتة أثناء التحديث الآلي حتى لا يفقد الزائر مكانه
-  if (keep && (document.activeElement?.classList.contains('find') || !['', 'live', 'matches', 'match', 'guide'].includes(page))) return;
+  if (keep && page === 'watch' && main.querySelector('.ylwatch')) return refreshWatch();
+  if (keep && (document.activeElement?.matches('.find, .ylfind *') || !['', 'live', 'matches', 'match', 'guide'].includes(page))) return;
   const form = keep ? main.querySelector('form.contact') : null;
   const pos = keep ? [...main.querySelectorAll('.track')].map(t => [t.id, t.scrollLeft]) : [];
   main.innerHTML = crumbs(page, arg) + pages[page](arg);
   if (form) { const f = main.querySelector('form.contact'); if (f) f.replaceWith(form); }
   const open = page === 'story' && S.all.find(n => String(n.id) === arg);
-  document.title = open ? `${open.title} | المحترفون العرب` : `${page ? `${TITLES[page] || page} | ` : ''}المحترفون العرب | yallahpro`;
+  const seen = page === 'watch' && watchTitle(arg);
+  document.title = open || seen ? `${seen || open.title} | المحترفون العرب` : `${page ? `${TITLES[page] || page} | ` : ''}المحترفون العرب | yallahpro`;
   document.querySelector('meta[name=description]')?.setAttribute('content', open ? String(open.text).replace(/\s+/g, ' ').slice(0, 155) : 'أخبار ومباريات المحترفين العرب في دوريات العالم، الانتقالات والقنوات الناقلة.');
   mount(S.vote);
   adminBar(page, arg);
@@ -750,7 +750,7 @@ function render(keep) {
   if (page === 'fun' && /^shootout/.test(arg || '')) shootout(arg.split('~')[1]);
   pos.forEach(([id, x]) => { const t = document.getElementById(id); if (t) { t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; } });
   menu(false);
-  const at = { story: 'news', league: 'leagues', match: 'matches', passion: 'fans' }[page] || page;
+  const at = { story: 'news', league: 'leagues', match: 'matches', watch: 'live', passion: 'fans' }[page] || page;
   document.querySelectorAll('header nav a').forEach(a => a.getAttribute('href') === `#/${at}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const strip = $('.strip'), cur = strip.querySelector('[aria-current]');
   if (cur) strip.scrollBy({ left: cur.getBoundingClientRect().left + cur.offsetWidth / 2 - innerWidth / 2 });
@@ -762,6 +762,8 @@ function render(keep) {
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
   if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && (i.dataset.f || 0) < 2) { const n = +(i.dataset.f || 0); const a = !n && i.dataset.a && S.all.find(x => String(x.id) === i.dataset.a); i.dataset.f = n + 1; i.src = a ? art(a) : 'img/pitch.svg'; if (a) i.parentNode.querySelector('figcaption')?.remove(); } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
+setup({ S, T, D, DS, OFF, dayKey, isLive, clock, played, crest, teamName, league, strength, land, people, eventsBox, tv });
+wire(main, () => render());
 let path = location.hash.split('?')[0];
 addEventListener('hashchange', () => { const next = location.hash.split('?')[0]; if (next !== path) { S.cat = 'all'; S.jump = null; path = next; } render(); if (!/^#\/matches\/\d/.test(location.hash)) scrollTo(0, 0); });
 // ---------- الكاروسيل ----------
@@ -821,5 +823,7 @@ setInterval(() => {
 banner();
 await pull(); render(); live(); lineups().then(() => render(true));
 setInterval(live, 3e4);
+// أثناء المشاهدة نسأل لوحة الإدارة كل دقيقتين، حتى يتوقف فوراً أي بث أُلغي إذنه
+setInterval(async () => { if (document.hidden || !S.vote || !/^#\/watch\//.test(location.hash)) return; const v = await askOwn(); if (v?.live) S.ownLive = v.live; refreshWatch(); }, 12e4);
 setInterval(async () => { if (document.hidden) return; await pull(); await live(); await lineups(); render(true); }, 5 * 6e4);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
