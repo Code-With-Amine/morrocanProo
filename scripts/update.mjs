@@ -413,7 +413,7 @@ if (stale('squadsAt', 24 * 7)) {
 // الترتيب المحسوب من النتائج يحل محل ويكيبيديا حين يكون أحدث
 await save('arab.json', mergeTables(await load('arab.json', {}), rounds, { now, ar: (k, n) => CLUBS[k]?.[n] || n }));
 // المواقع الرسمية تُقرأ كل ساعة وتحل محل جدول ويكيبيديا
-if (stale('officialAt', 1)) { await save('arab.json', await official(await load('arab.json', {}), { now, problems })); meta.officialAt = now.toISOString(); }
+if (stale('officialRun', 1)) { await save('arab.json', await official(await load('arab.json', {}), { now, problems })); meta.officialRun = now.toISOString(); }
 {
   const arab = await load('arab.json', {}), games = await load('arabgames.json', {});
   await kooora({ arab, games, matches, meta, now, problems, nameOf: (k, n) => CLUBS[k]?.[n] || n });

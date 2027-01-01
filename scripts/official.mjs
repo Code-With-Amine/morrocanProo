@@ -35,7 +35,11 @@ async function uae() {
 // لوائح الهدافين وصناع الأهداف كما تنشرها الرابطتان
 async function qatarScorers() {
   const page = await (await get('https://www.qsl.qa/ar/doha-bank-stars-league-top-scorer-standings')).text(), t = page.match(/<table[\s\S]*?<\/table>/)?.[0] || '';
-  return { goals: (t.match(/<tr[\s\S]*?<\/tr>/g) || []).map(r => { const c = r.match(/<td[\s\S]*?<\/td>/g) || []; return c.length > 4 ? { name: text(c[1]), team: c[3].match(/title="([^"]+)"/)?.[1] || text(c[3]), goals: +text(c[4]) } : null; }).filter(Boolean) };
+  // المتصدر في بطاقة فوق الجدول، والجدول يبدأ من المركز الثاني. من دونه لا ننشر اللائحة
+  const m = page.match(/goal-text">\s*(\d+)[\s\S]{0,900}?<aside>\s*<p[^>]*>([^<]+)<\/p>\s*<p[^>]*>([^<]+)</), first = text((t.match(/<td[\s\S]*?<\/td>/) || [''])[0]);
+  if (first !== '1' && !m) throw new Error('المتصدر غير موجود في الصفحة');
+  const lead = first !== '1' ? [{ name: text(m[2]), team: text(m[3]), goals: +m[1] }] : [];
+  return { goals: lead.concat((t.match(/<tr[\s\S]*?<\/tr>/g) || []).map(r => { const c = r.match(/<td[\s\S]*?<\/td>/g) || []; return c.length > 4 ? { name: text(c[1]), team: c[3].match(/title="([^"]+)"/)?.[1] || text(c[3]), goals: +text(c[4]) } : null; }).filter(Boolean)) };
 }
 async function uaeScorers() {
   const page = await (await get('https://www.uaeproleague.ae/en/stats')).text(), id = page.match(/<option[^>]*value="([0-9a-f-]{36})"[^>]*>\s*(?:ADNOC )?Pro League\s*</i)?.[1] || page.match(/id="statMainCompetition"[\s\S]*?value="([0-9a-f-]{36})"/)?.[1] || await uaeId();
