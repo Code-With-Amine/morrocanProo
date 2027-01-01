@@ -26,7 +26,7 @@ jobs:
       - name: استرجاع آخر البيانات المنشورة
         run: |
           if git fetch --depth=1 origin gh-pages; then
-            for f in players matches articles names meta logos photos leagues talents arab market arabs slugs transfers rounds squads; do
+            for f in players matches articles names meta logos photos leagues talents arab market arabs slugs transfers rounds squads gallery; do
               git show FETCH_HEAD:data/$f.json > /tmp/f.json 2>/dev/null && cp /tmp/f.json site/data/$f.json || true
             done
           fi
@@ -50,7 +50,8 @@ jobs:
           rm -rf site/.git
           M=$(date -u +%Y-%m)
           [ "$(cat heartbeat.txt 2>/dev/null)" = "$M" ] && exit 0
+          node scripts/people.mjs
           echo "$M" > heartbeat.txt
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add heartbeat.txt && git commit -qm "heartbeat $M" && git push -q || true
+          git add heartbeat.txt config/people.json && git commit -qm "heartbeat $M" && git push -q || true

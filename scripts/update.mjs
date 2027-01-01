@@ -9,7 +9,7 @@ import { arabLeagues, market } from './extra.mjs';
 import { official } from './official.mjs';
 import { updateRounds, arabMatches, mergeTables } from './fixtures.mjs';
 import { feedNews } from './feeds.mjs';
-import { WHO, cover, coverList } from './covers.mjs';
+import { illustrate, VERSION } from './images.mjs';
 import { squadTalents } from './talents.mjs';
 import { LGS, COMPS } from '../site/hub.js';
 import { STARS } from '../site/nats.js';
@@ -391,11 +391,17 @@ if (stale('marketAt', 168)) {
   } catch (e) { problems.push(`market: ${e.message}`); }
 }
 await save('matches.json', { updated: now.toISOString(), events: matches });
-// لا خبر بلا صورة لها علاقة بموضوعه
-await findPhotos(Object.values(WHO));
-const stadiums = JSON.parse(await readFile(new URL('../site/stadiums.json', import.meta.url), 'utf8'));
-for (const n of list) if (!n.pic?.f && !n.img && !n.video) n.pic = { f: cover(n, photos, stadiums) };
-await save('covers.json', coverList(stadiums));
+// سياسة الصور (scripts/images.mjs): صورة الشخص موضوع الخبر، وإلا رسم أصلي بدل صورة عامة
+const stadiums = JSON.parse(await readFile(new URL('../site/stadiums.json', import.meta.url), 'utf8')), gallery = await load('gallery.json', {});
+const was = new Map(before.filter(a => a.pic?.v === VERSION).map(a => [a.id, a]));
+for (const n of list) {
+  const old = was.get(n.id);
+  if (old && old.title === n.title && !n.img) n.pic = old.pic; // الصورة المختارة تثبت ولا تتبدل كل 20 دقيقة
+  else if (n.auto && n.section !== 'moment' && n.section !== 'talent') n.pic = null;
+}
+const drawn = await illustrate(list, { store: gallery, squad: [...store.players, ...arabStore.players], stadiums, now, problems });
+console.log(`صور الأخبار: ${list.filter(n => n.pic?.who).length} بصورة صاحب الخبر | جديد: ${drawn.todo} | رسم أصلي: ${drawn.none}`);
+await save('gallery.json', gallery);
 await save('articles.json', { updated: now.toISOString(), list });
 await save('names.json', names);
 await save('slugs.json', slugNames(meta.ids));

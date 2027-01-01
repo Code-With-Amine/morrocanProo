@@ -116,3 +116,9 @@ h2{font-size:1.4rem}
 /* دعوة إلى لعبة ركلات الترجيح في الرئيسية */
 .playnow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:44px;border-radius:20px;padding:24px;color:#fff;background:repeating-linear-gradient(90deg,#1C6E38 0 60px,#22803F 60px 120px)}
 .playnow b{display:block;font:800 1.5rem/1.5 var(--disp)}.playnow i{font-style:normal;font-weight:700;background:#fff;color:#155A2C;border-radius:12px;padding:11px 24px}.playnow:hover i{background:var(--night);color:#fff}
+
+/* منشور رسمي مضمّن داخل المقال */
+.post{display:block;width:100%;max-width:550px;height:620px;margin:22px auto;border:1px solid var(--line);border-radius:14px;background:#fff}
+
+/* الوجه أولاً عند قص صورة اللاعب */
+.ncard .ph img{object-position:50% 12%}

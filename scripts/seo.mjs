@@ -1,6 +1,7 @@
 // صفحة ثابتة لكل خبر (عنوان ووصف وبيانات Schema.org) وخريطة الموقع؛ لا يغيّر البيانات
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 const ROOT = new URL('../site/', import.meta.url), SITE = 'https://yallahpro.com/';
+import { art } from '../site/art.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const commons = (f, w) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=${w}`;
 const { list, updated } = JSON.parse(await readFile(new URL('data/articles.json', ROOT), 'utf8'));
@@ -26,8 +27,8 @@ for (const n of news) {
 <link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../redesign.css"></head><body>
 <header class="top plain-top"><div class="wrap"><a class="brand" href="../"><img src="../img/icon-192.png" alt="" width="44" height="44"><span>المحترفون العرب</span></a></div></header>
 <main class="wrap"><article class="story"><h1>${esc(n.title)}</h1><div class="by"><time datetime="${esc(n.date)}">${esc(n.date.slice(0, 10))}</time>${n.sources?.[0] ? `<span>المصدر: ${esc(n.sources[0].name)}</span>` : ''}</div>
-<figure><img src="${esc(img)}" alt="${esc(n.title)}" referrerpolicy="no-referrer">${n.pic?.f ? `<figcaption>الصورة: <a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f.replace(/ /g, '_'))}">ويكيميديا كومنز (المؤلف والرخصة)</a></figcaption>` : ''}</figure>
-${String(n.text || '').split(/\n{2,}/).map(p => p.startsWith('## ') ? `<h2>${esc(p.slice(3))}</h2>` : `<p>${esc(p)}</p>`).join('')}
+<figure><img src="${esc(n.pic?.f || n.img ? img : art(n))}" alt="${esc(n.pic?.who || n.title)}" referrerpolicy="no-referrer">${n.pic?.f ? `<figcaption>${n.pic.who ? `${esc(n.pic.who)}${n.pic.y ? `، ${n.pic.y}` : ''}. ` : ''}${n.pic.by ? `تصوير ${esc(n.pic.by)}. ` : ''}<a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(n.pic.f.replace(/ /g, '_'))}">ويكيميديا كومنز (المؤلف والرخصة)</a></figcaption>` : ''}</figure>
+${String(n.text || '').split(/\n{2,}/).filter(p => !/^https:\/\/\S+$/.test(p.trim())).map(p => p.startsWith('## ') ? `<h2>${esc(p.slice(3))}</h2>` : `<p>${esc(p)}</p>`).join('')}
 <p><a class="btn" href="../#/story/${esc(n.id)}">التعليقات والمشاركة على الموقع</a></p></article>
 ${more.length ? `<section class="block story"><h2>أخبار ذات صلة</h2><ul>${more.map(x => `<li><a class="link" href="${esc(x.id)}.html">${esc(x.title)}</a></li>`).join('')}</ul></section>` : ''}</main>
 <footer class="foot site-foot"><div class="wrap"><nav><a href="../about.html">من نحن</a><a href="../#/contact">اتصل بنا</a><a href="../privacy.html">سياسة الخصوصية</a><a href="../terms.html">شروط الاستخدام</a></nav></div></footer></body></html>

@@ -24,7 +24,10 @@ export function related(n, all) {
   const near = rest.filter(x => !same.includes(x) && x.section === n.section && (n.cc ? x.cc === n.cc : n.league ? x.league === n.league : true)).slice(0, 4);
   return { name, same, near: near.length ? near : rest.filter(x => !same.includes(x) && x.section === n.section).slice(0, 4) };
 }
-export const paragraphs = text => String(text || '').split(/\n{2,}/).map(p => p.startsWith('## ') ? `<h2>${esc(p.slice(3))}</h2>` : `<p>${esc(p)}</p>`).join('');
+// رابط منشور رسمي على X أو إنستغرام في سطر وحده يظهر داخل المقال بإطار المنصة نفسها، كما تسمح بذلك
+export const POST = /^https:\/\/(?:www\.)?(?:(?:x|twitter)\.com\/\w+\/status\/(\d{5,25})|instagram\.com\/(p|reel)\/([\w-]{5,20}))\/?(?:\?\S*)?$/;
+const post = ([, x, kind, ig]) => `<iframe class="post" loading="lazy" title="منشور رسمي" src="${x ? `https://platform.twitter.com/embed/Tweet.html?id=${x}&lang=ar` : `https://www.instagram.com/${kind}/${ig}/embed`}"></iframe>`;
+export const paragraphs = text => String(text || '').split(/\n{2,}/).map(p => POST.test(p.trim()) ? post(p.trim().match(POST)) : p.startsWith('## ') ? `<h2>${esc(p.slice(3))}</h2>` : `<p>${esc(p)}</p>`).join('');
 addEventListener('click', async e => {
   const b = e.target.closest('[data-share]'); if (!b) return;
   try { await navigator.clipboard.writeText(b.dataset.share); b.textContent = 'نُسخ الرابط'; } catch { if (navigator.share) navigator.share({ url: b.dataset.share, title: b.dataset.title }).catch(() => {}); }

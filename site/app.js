@@ -6,6 +6,7 @@ import { regionPage, transfersPage, fansPage, tacticsPage, learnPage, funPage, t
 import { TACTICS, ACADEMY } from './library.js';
 import { gameClick } from './games.js';
 import { playYt, clip, videos } from './video.js';
+import { art } from './art.js';
 import { stadiumsPage, stadiumName, cinema } from './stadiums.js';
 import { skillsPage } from './skills.js';
 import { paged, commentsBox, mount, talentForm, fanForm } from './community.js';
@@ -44,7 +45,7 @@ async function pull(cached) {
   // قيم يحدّثها صاحب الموقع بيده في values.json وتسبق قيم المجموعة
   const raw = f => fetch(f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
   // كل الملفات تُطلب معاً لا واحداً بعد الآخر
-  const early = Object.fromEntries(['values.json', 'api.json', 'talents-hand.json', 'teams-ar.json', 'teams-arab.json', 'data/covers.json', 'videos.json', 'live-streams.json', 'transfers-hand.json', 'data/squads.json', 'data/transfers.json', 'data/slugs.json'].map(f => [f, raw(f)]));
+  const early = Object.fromEntries(['values.json', 'api.json', 'talents-hand.json', 'teams-ar.json', 'teams-arab.json', 'videos.json', 'live-streams.json', 'transfers-hand.json', 'data/squads.json', 'data/transfers.json', 'data/slugs.json'].map(f => [f, raw(f)]));
   const read = f => early[f] || raw(f);
   const hand = Object.assign({}, ...await Promise.all(['values.json'].map(read)));
   const j = f => fetch(`data/${f}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
@@ -76,8 +77,6 @@ async function pull(cached) {
   const hand2 = await read('talents-hand.json');
   Object.assign(TEAMS, await read('teams-ar.json'));
   Object.assign(CLUBS_AR, await read('teams-arab.json'));
-  const covers = await read('data/covers.json');
-  if (Array.isArray(covers)) COVERS.splice(0, COVERS.length, ...covers);
   S.videos = await read('videos.json');
   // بثوث رسمية من أصحاب الحقوق فقط: [{ "v": "معرف فيديو يوتيوب", "t": "العنوان", "until": "تاريخ الانتهاء" }]
   const streams = await read('live-streams.json');
@@ -189,20 +188,19 @@ const row = m => `<tr id="m${esc(m.id)}" class="${isLive(m) ? 'on' : ''}"><td cl
 <td class="mt"><div class="when"><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span><span>${D.format(new Date(m.date))}${m.state === 'pre' ? '' : `، ${T.format(new Date(m.date))}`}</span></div>${score(m, m.home)}${score(m, m.away)}</td><td class="ch">${tv(m)}</td></tr>`;
 const ago = d => { const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? `قبل ${Math.max(1, Math.round(h * 60))} د` : h < 24 ? `قبل ${Math.round(h)} س` : DS.format(new Date(d)); };
 const hot = n => n.hot && Date.now() - new Date(n.date) < 6 * 36e5;
-const COVERS = [];
 // خبر بلا صورة (منشور يدوي مثلاً) يأخذ صورة ملعب، لا شعار الموقع
-const coverOf = n => COVERS[[...String(n.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COVERS.length];
-const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.img || '') ? n.img : COVERS.length ? file(coverOf(n), w) : 'img/pitch.svg';
-const picKind = n => n.pic?.f || n.img || COVERS.length ? '' : 'crest-pic';
+// صورة الخبر إن وُجدت، وإلا تصميم أصلي مرسوم بألوان ناديه (art.js). لا صور عامة بديلة.
+const pic = (n, w = 330) => n.pic?.f ? file(n.pic.f, w) : /^https:\/\//.test(n.img || '') ? n.img : art(n);
+const mine = n => `data-a="${esc(n.id)}"`;
 const href = n => `#/story/${encodeURIComponent(n.id)}`;
 const lead = t => { const p = String(t || '').split(/\n+/)[0]; return p.length > 180 ? `${p.slice(0, 180).replace(/\s+\S*$/, '')}…` : p; };
 function story(n, short) {
-  return `<article class="item ${hot(n) ? 'hot' : ''}"><img class="pic ${picKind(n)}" src="${esc(pic(n))}" alt="" loading="lazy" referrerpolicy="no-referrer">
+  return `<article class="item ${hot(n) ? 'hot' : ''}"><img class="pic" ${mine(n)} src="${esc(pic(n))}" alt="" loading="lazy" referrerpolicy="no-referrer">
 <h3><span class="tag">${tag(n)}</span><a href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a></h3>${short ? '' : `<p>${esc(lead(n.text))}</p>`}
 <div class="by">${n.sources?.length ? `<span>المصدر: ${esc(n.sources[0].name)}</span>` : ''}<time datetime="${esc(n.date)}">${ago(n.date)}</time>${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div></article>`;
 }
-const slide = n => `<a class="slide news ${hot(n) ? 'hot' : ''}" href="${href(n)}"><img class="${picKind(n)}" src="${esc(pic(n, 960))}" alt="" referrerpolicy="no-referrer"><span class="cap"><b>${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</b><small>${ago(n.date)}</small></span></a>`;
-const ncard = (n, size = '') => `<a class="ncard ${size} ${hot(n) ? 'hot' : ''}" href="${href(n)}"><span class="ph"><img class="pic ${picKind(n)}" src="${esc(pic(n, size ? 960 : 500))}" alt="" ${size ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer"></span><span class="tx"><span class="tag">${hot(n) ? 'عاجل' : tag(n)}</span><b>${esc(n.title)}</b><time datetime="${esc(n.date)}">${ago(n.date)}</time></span></a>`;
+const slide = n => `<a class="slide news ${hot(n) ? 'hot' : ''}" href="${href(n)}"><img ${mine(n)} src="${esc(pic(n, 960))}" alt="" referrerpolicy="no-referrer"><span class="cap"><b>${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</b><small>${ago(n.date)}</small></span></a>`;
+const ncard = (n, size = '') => `<a class="ncard ${size} ${hot(n) ? 'hot' : ''}" href="${href(n)}"><span class="ph"><img class="pic" ${mine(n)} src="${esc(pic(n, size ? 960 : 500))}" alt="" ${size ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer"></span><span class="tx"><span class="tag">${hot(n) ? 'عاجل' : tag(n)}</span><b>${esc(n.title)}</b><time datetime="${esc(n.date)}">${ago(n.date)}</time></span></a>`;
 function game(m, top) {
   const a = arabTv(m)[0];
   return `<a class="slide game ${top ? 'top-game' : ''}" href="#/match/${esc(m.id)}"><span class="r"><b>${top ? 'أهم مباراة' : league(m.slug, m.league)}</b><span class="${isLive(m) ? 'live' : 'hour'}">${clock(m)}</span></span>
@@ -318,7 +316,7 @@ const pages = {
     const real = S.all.filter(n => !['moment', 'fans', 'wfans', 'talent', 'league'].includes(n.section)).sort((a, b) => b.date.localeCompare(a.date));
     const used = new Set(), take = (list, k) => { const l = list.filter(n => !used.has(n.id)).slice(0, k); l.forEach(n => used.add(n.id)); return l; };
     const byDate = l => [...l].sort((a, b) => b.date.localeCompare(a.date));
-    const top = take(variety().sort((a, b) => hot(b) - hot(a)), 5), latest = take(real, 8), pros = take(byDate([...S.ma, ...S.pros]), 8), moves = take(real.filter(n => n.cat === 'transfer'), 6), world = take(S.world, 4), arab = take(S.arab, 4);
+    const top = take(front(), 5), latest = take(real, 8), pros = take(byDate([...S.ma, ...S.pros]), 8), moves = take(real.filter(n => n.cat === 'transfer'), 6), world = take(S.world, 4), arab = take(S.arab, 4);
     const block = (title, more, label, html, cls = '') => html ? `<section class="block ${cls}"><div class="head"><h2>${title}</h2><a href="${more}">${label}</a></div>${html}</section>` : '';
     const grid = l => l.length ? `<div class="grid">${l.map(n => ncard(n)).join('')}</div>` : '';
     return `<h2 class="sr">أبرز الأخبار</h2>${top.length ? `<div class="lead">${top.map((n, i) => ncard(n, i ? '' : 'big')).join('')}</div>` : none('لا توجد أخبار منشورة بعد.')}
@@ -406,10 +404,11 @@ ${list.length < 5 && stars.length ? `<h2>أبرز المحترفين ${esc(NAT[w
   story(id) {
     const n = S.all.find(n => String(n.id) === id); if (!n) return none('هذا الخبر غير موجود. <a class="link" href="#/">العودة إلى الرئيسية</a>');
     const r = related(n, S.all), more = (title, l) => l.length ? `<section class="block"><div class="head"><h2>${title}</h2></div><div class="grid">${l.map(x => ncard(x)).join('')}</div></section>` : '';
-    const credit = f => `<figcaption>الصورة: <a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f.replace(/ /g, '_'))}" target="_blank" rel="noopener">ويكيميديا كومنز (المؤلف والرخصة)</a></figcaption>`;
+    // من في الصورة وسنتها ومصورها، ورابط الرخصة كما تشترط رخص المشاع الإبداعي
+    const credit = p => `<figcaption>${[p.who && `<bdi>${esc(p.who)}</bdi>${p.y ? `، ${p.y}` : ''}`, p.place && 'صورة للملعب من الأرشيف', p.by && `تصوير <bdi>${esc(p.by)}</bdi>`].filter(Boolean).map(t => `${t}. `).join('')}<a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.f.replace(/ /g, '_'))}" target="_blank" rel="noopener">ويكيميديا كومنز (المؤلف والرخصة)</a></figcaption>`;
     return `<article class="story"><span class="tag">${tag(n)}</span><h1>${esc(n.title)}</h1><div class="by"><time datetime="${esc(n.date)}">${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</time>${n.sources?.length ? `<span>المصدر: ${esc(n.sources[0].name)}</span>` : ''}${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
 ${shareBar(n)}
-${/^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="${esc(n.title)}" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img class="pic" src="${esc(file(n.pic.f, 960))}" alt="${esc(n.title)}" referrerpolicy="no-referrer">${credit(n.pic.f)}</figure>` : ''}
+${/^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="${esc(n.title)}" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img class="pic" ${mine(n)} src="${esc(file(n.pic.f, 960))}" alt="${esc(n.pic.who || n.title)}" referrerpolicy="no-referrer">${credit(n.pic)}</figure>` : `<figure><img src="${esc(art(n))}" alt=""><figcaption>رسم توضيحي من إعداد الموقع.</figcaption></figure>`}
 ${paragraphs(n.text)}
 <div class="ad-slot" data-ad="story-end" hidden></div>
 ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}</li>`).join('')}</ul>` : ''}</article>
@@ -626,6 +625,14 @@ function crumbs(page, arg) {
 // ---------- شريط الأخبار حسب القسم المفتوح ----------
 // شاشة العرض: خبر من كل بلد بالتناوب، ثم خبران عالميان
 const SHOW = ['ma', 'dz', 'tn', 'eg', 'sa', 'qa', 'ae', 'iq', 'ly'];
+const real = n => !!(n.pic?.f || n.img || n.video);
+// واجهة الرئيسية: خبر من كل بلد خلال يوم ونصف، والأفضلية لما له صورة حقيقية، والأكبر بصورة دائماً
+function front() {
+  const all = S.all.filter(n => !['moment', 'fans', 'wfans', 'talent', 'league'].includes(n.section)).sort((a, b) => b.date.localeCompare(a.date)), edge = +new Date(all[0]?.date || 0) - 36 * 36e5, recent = all.filter(n => +new Date(n.date) > edge), seen = new Set();
+  const best = l => { const n = l.find(n => real(n) && !seen.has(n.pic?.who || n.id)) || l.find(n => !seen.has(n.id)); if (n) { seen.add(n.pic?.who || n.id); seen.add(n.id); } return n; };
+  const list = [...SHOW.map(cc => best(recent.filter(n => (n.cc || n.nat) === cc))), best(recent.filter(n => S.world.includes(n)))].filter(Boolean);
+  return [...list, ...variety().filter(n => !list.includes(n))].sort((a, b) => hot(b) - hot(a) || real(b) - real(a));
+}
 function variety() {
   const all = [...S.all].filter(n => !['moment', 'fans', 'wfans', 'talent'].includes(n.section)).sort((a, b) => b.date.localeCompare(a.date));
   const by = SHOW.map(cc => all.filter(n => (n.cc || n.nat) === cc).slice(0, 2));
@@ -754,7 +761,7 @@ function render(keep) {
   if (five.length && tk.dataset.k !== k) { tk.dataset.k = k; const l = h => five.map(n => `<a ${h ? 'aria-hidden="true" tabindex="-1"' : ''} class="${hot(n) ? 'hot' : ''}" href="${href(n)}">${hot(n) ? 'عاجل: ' : ''}${esc(n.title)}</a>`).join(''); tk.innerHTML = `<b>${esc(label)}</b><div class="belt"><div class="run">${l()}${l(1)}</div></div>`; }
 }
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
-  if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && (i.dataset.f || 0) < 2) { const n = +(i.dataset.f || 0); i.dataset.f = n + 1; i.src = !n && COVERS.length ? file(coverOf({ id: i.src }), 330) : 'img/pitch.svg'; } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
+  if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && (i.dataset.f || 0) < 2) { const n = +(i.dataset.f || 0); const a = !n && i.dataset.a && S.all.find(x => String(x.id) === i.dataset.a); i.dataset.f = n + 1; i.src = a ? art(a) : 'img/pitch.svg'; if (a) i.parentNode.querySelector('figcaption')?.remove(); } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
 let path = location.hash.split('?')[0];
 addEventListener('hashchange', () => { const next = location.hash.split('?')[0]; if (next !== path) { S.cat = 'all'; S.jump = null; path = next; } render(); if (!/^#\/matches\/\d/.test(location.hash)) scrollTo(0, 0); });
 // ---------- الكاروسيل ----------
