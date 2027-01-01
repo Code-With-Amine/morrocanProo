@@ -9,6 +9,7 @@ import { scene, sceneCredit } from './scenes.js';
 import { SCENES } from './scenes-list.js';
 import { setup, livePage, watchPage, refreshWatch, watchTitle, watchLink, wire } from './live-page.js';
 import { matchTabs, mpClick, wireMatch, rightsLine } from './match-page.js';
+import { wireSat, satPage, satLink } from './sat-page.js';
 import { wireCommunity, accountPage, communityPage, predictionsPage, memberPage, storyLike } from './community-pages.js';
 import { photosPage, strip as photoStrip, kindName } from './photos-page.js';
 import { playerPage, playerHref } from './player-page.js';
@@ -183,7 +184,7 @@ const FIRST = [/^movistar/i, /^dazn españa|^dazn espana/i, /^ligue 1/i, /^canal
 const prio = c => { const i = FIRST.findIndex(r => r.test(c)); return i < 0 ? 99 : i; };
 const label = c => c.replace(/ (Connect )?MENA\b/, (_, k) => k ? ' Connect' : '').replace(/ KSA$/, '').replace(/^Thmanyah/, 'ثمانية').replace(/ UHD$/, '').trim();
 const logoOf = c => { const b = BRANDS.find(([r]) => r.test(c))?.[1]; return brandLogo(b) ? `<img src="${esc(brandLogo(b))}" data-l="${esc(label(c).charAt(0))}" class="chlogo" alt="" loading="lazy">` : `<span class="chlogo no" aria-hidden="true">${esc(label(c).charAt(0))}</span>`; };
-function tile(c) { return `<li class="tile">${logoOf(c)}<span><bdi>${esc(label(c))}</bdi></span></li>`; }
+function tile(c) { return `<li class="tile">${satLink(c, `${logoOf(c)}<span><bdi>${esc(label(c))}</bdi></span>`)}</li>`; }
 const frame = (t, body, k = '') => `<section class="frame ${k}"><h4>${t}</h4>${body}</section>`;
 const arabTv = m => (m.tv || []).filter(c => ARAB.test(c)).sort((a, b) => /\d/.test(b) - /\d/.test(a) || /English|4K/.test(a) - /English|4K/.test(b));
 function tv(m) {
@@ -391,6 +392,7 @@ ${list.length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جا�
   },
   stats: () => statsPage(),
   community: a => communityPage(a),
+  sat: a => satPage(a),
   predictions: a => predictionsPage(a),
   account: () => accountPage(),
   member: a => memberPage(a),
@@ -631,12 +633,13 @@ ${Object.entries(m.pos).map(([cc, [x, y]]) => { const [dx, dy] = area === 'arab'
 }
 
 // ---------- مسار التنقل وزر الرجوع إلى الصفحة الأم ----------
-const TITLES = { community: 'المجتمع', predictions: 'توقعات المباريات', account: 'حسابي', member: 'ملف عضو', stats: 'الإحصائيات', photos: 'أرشيف الصور', live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
+const TITLES = { sat: 'SAT GUIDE', community: 'المجتمع', predictions: 'توقعات المباريات', account: 'حسابي', member: 'ملف عضو', stats: 'الإحصائيات', photos: 'أرشيف الصور', live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
 const EUROKEYS = ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den'];
 // سلسلة الصفحات الأم للمسار الحالي: [[العنوان، الرابط]…]
 function trail(page, arg = '') {
   if (!page) return [];
   const root = p => [TITLES[p] || p, `#/${p}`], t = [['الرئيسية', '#/']];
+  if (page === 'sat' && arg) return [...t, root('sat'), [arg === 'guide' ? 'دليل الالتقاط' : arg === 'sats' ? 'الأقمار' : 'قناة', '']];
   if (page === 'predictions') return [...t, ['توقعات المباريات', arg ? '#/predictions' : '']];
   if (page === 'community' && arg) return [...t, root('community'), ['منشور', '']];
   if (page === 'member') return [...t, root('community'), ['ملف عضو', '']];
@@ -828,6 +831,8 @@ function render(keep) {
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
   if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && (i.dataset.f || 0) < 2) { const n = +(i.dataset.f || 0); const a = !n && i.dataset.a && S.all.find(x => String(x.id) === i.dataset.a); i.dataset.f = n + 1; i.src = a ? scene(a) : 'img/pitch.svg'; const cap = a && i.parentNode.querySelector('figcaption'); if (cap) cap.innerHTML = sceneCredit(a); } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
 wireCommunity({ teamAr, redraw: () => { if (/^#\/(community|predictions|account|member|story)/.test(location.hash)) render(); } });
+wireSat({ logo: logoOf, matches: () => S.tvAll, vote: () => S.vote, redraw: () => { if (/^#\/sat/.test(location.hash)) render(); },
+  line: m => `<b><bdi>${esc(teamName(m, m.home))}</bdi> - <bdi>${esc(teamName(m, m.away))}</bdi></b><small>${D.format(new Date(m.date))}، ${T.format(new Date(m.date))} · ${esc(m.league)}</small>` });
 wireMatch({ S, crest, teamName, people, tv, face, flag, natOf, byId });
 setup({ S, T, D, DS, OFF, dayKey, isLive, clock, played, crest, teamName, league, strength, land, people, eventsBox, tv });
 wire(main, () => render());

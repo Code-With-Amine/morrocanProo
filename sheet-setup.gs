@@ -199,8 +199,41 @@ function votes_() {
   return out;
 }
 
+// ---------- SAT GUIDE ----------
+const SAT = ['id', 'kind', 'json', 'date'];
+const satRows_ = () => tab_('Sat', SAT).getDataRange().getDisplayValues();
+function sat_() {
+  const out = { channels: [], feeds: [] };
+  satRows_().slice(1).forEach(r => { try { const x = JSON.parse(r[2]); (r[1] === 'feed' ? out.feeds : out.channels).push(x); } catch (e) { /* صف تالف */ } });
+  return out;
+}
+function adminSat_(q) {
+  if (q.op === 'save' || q.op === 'delete') {
+    const kind = q.kind === 'feed' ? 'feed' : 'channel', item = q.item || {}, id = String(q.op === 'save' ? item.id : q.id);
+    if (!/^[a-z0-9\u0621-\u064a-]{2,80}$/.test(id)) return { ok: false, error: 'رقم غير صالح' };
+    const sheet = tab_('Sat', SAT), i = satRows_().findIndex((r, n) => n > 0 && r[0] === id && r[1] === kind);
+    if (q.op === 'delete') { if (i > 0) sheet.deleteRow(i + 1); }
+    else {
+      const urls = kind === 'feed' ? (item.sources || []) : [item.web, item.logo].filter(Boolean);
+      if (urls.some(u => !/^https:\/\/[^\s"'<>]+$/.test(u))) return { ok: false, error: 'الروابط يجب أن تبدأ بـ https' };
+      if (kind === 'feed') {
+        if (!/^\d{4,5}(\.\d)?$/.test(item.freq) || !/^\d{3,5}$/.test(item.sr)) return { ok: false, error: 'التردد أو معدل الترميز غير صالح' };
+        const hosts = {}; urls.forEach(u => { hosts[u.split('/')[2].replace(/^(www|en)\./, '')] = 1; });
+        if (item.status === 'confirmed' && (Object.keys(hosts).length < 2 || !/^\d{4}-\d\d-\d\d$/.test(item.checked))) return { ok: false, error: 'التأكيد يحتاج مصدرين من موقعين مختلفين وتاريخ التحقق' };
+      }
+      const json = JSON.stringify(item);
+      if (json.length > 4000) return { ok: false, error: 'البيانات طويلة جداً' };
+      const at = i > 0 ? i + 1 : sheet.getLastRow() + 1;
+      sheet.getRange(at, 1, 1, SAT.length).setNumberFormat('@').setValues([[id, kind, json, new Date().toISOString()]]);
+    }
+    SpreadsheetApp.flush();
+  }
+  return { ok: true, sat: sat_() };
+}
+
 function doGet(e) {
   const p = e.parameter;
+  if (p.q === 'sat') return json_({ sat: sat_() });
   if (String(p.q).indexOf('c.') === 0 && READ[p.q.slice(2)]) return json_(READ[p.q.slice(2)](p));
   if (p.q === 'news') {
     const ok = approved_();
@@ -266,6 +299,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const news = tab_('News', NEWS);
+    if (q.action === 'a.sat') return json_(adminSat_(q));
     if (String(q.action).indexOf('a.') === 0) { try { return json_(adminCommunity_(q)); } catch (err) { return json_({ ok: false, error: err.message }); } }
     if (q.action === 'add') {
       const p = q.post || {};

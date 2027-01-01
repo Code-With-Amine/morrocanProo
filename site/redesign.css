@@ -228,3 +228,14 @@ h2{font-size:1.4rem}
 .board td,.board th{text-align:center;white-space:nowrap}.board .who{justify-content:flex-start}.board .face{width:30px;height:30px}.board tr.me{background:#F1EAFF}
 .rule h2{margin:0 0 6px;font-size:1.05rem}
 .board .who{flex-wrap:nowrap}.board tbody td:last-child{font-size:inherit;font-weight:400;color:inherit}
+
+/* SAT GUIDE */
+.satlink{display:contents;color:inherit}.tile:has(.satlink){cursor:pointer}.tile:has(.satlink):hover,.tile:has(.satlink:focus-visible){outline:2px solid var(--violet)}
+.satstamp{background:#fff;border:1px solid var(--line);border-inline-start:4px solid var(--violet);border-radius:8px;padding:10px 12px}
+.satfilters{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0}.satfilters label{display:grid;gap:4px;font-weight:700;font-size:.9rem;min-width:0}.satfilters .wide{grid-column:1/-1}.satfilters input,.satfilters select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;background:#fff;width:100%}
+.satgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.satcard{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:12px;height:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;color:inherit}.satcard:hover{border-color:var(--violet)}.satcard .chlogo,.page h1 .chlogo{width:64px;height:40px;object-fit:contain}.satcard>span:last-child{display:grid;min-width:0;overflow-wrap:anywhere}.satcard small{color:var(--soft)}
+.feed{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}.feed h3{margin:0 0 8px}.feed .freq{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:var(--night);color:#fff;border-radius:10px;padding:12px;font:800 1.35rem var(--disp)}.feed .freq .pill{font-size:.85rem;color:#222}
+.feed .fstate b{display:inline-block;border-radius:6px;padding:2px 8px;background:#FFE08A;color:#4A3700}.feed.confirmed .fstate b{background:#1F7A43;color:#fff}.feed.archived{opacity:.65}
+.steps li{margin-bottom:6px}.satmatches{list-style:none;padding:0;display:grid;gap:8px}.satmatches a{display:grid;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:inherit}
+.satfacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:12px 0}.satfacts div{background:#F1EAFF;border-radius:10px;padding:10px;min-width:0;overflow-wrap:anywhere}.satfacts dt{font-size:.8rem;color:var(--soft)}.satfacts dd{margin:0;font-weight:800}

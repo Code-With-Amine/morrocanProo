@@ -1,6 +1,7 @@
 // صفحة المباراة: أزرار التشكيلة والإحصائيات وأداء اللاعبين. المصادر: ESPN للمباريات العالمية، وكووورة للدوريات العربية.
 // لا يُعرض زر إلا إذا كانت بياناته موجودة أو منتظرة قبل البداية، ولا رقم بلا مصدر.
 let H = {};
+import { satLink } from './sat-page.js';
 export const wireMatch = h => { H = h; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STAT = { possessionPct: 'الاستحواذ %', totalShots: 'التسديدات', shotsOnTarget: 'على المرمى', blockedShots: 'تسديدات محجوبة', wonCorners: 'الركنيات', totalPasses: 'التمريرات', accuratePasses: 'تمريرات دقيقة', passPct: 'دقة التمرير %', totalCrosses: 'العرضيات', totalLongBalls: 'الكرات الطويلة', totalTackles: 'التدخلات', interceptions: 'الاعتراضات', totalClearance: 'الإبعادات', saves: 'تصديات الحارس', foulsCommitted: 'الأخطاء', offsides: 'التسلل', yellowCards: 'الإنذارات', redCards: 'الطرد' };
@@ -85,7 +86,7 @@ export function rightsLine(m, rights, short) {
   const r = rights?.[m.slug]; if (!r) return '';
   const names = r.ch.map(c => `<bdi>${esc(c)}</bdi>`).join('، ');
   if (short) return `<span class="rl">${r.some ? 'نُقلت مبارياته على' : 'ناقل البطولة'}: ${names}</span>`;
-  return `<section class="frame ar"><h4>${r.some ? 'مباريات من هذه البطولة نُقلت على' : 'الناقل المعلن للبطولة'}</h4><ul class="tiles chan">${r.ch.map(c => `<li class="tile"><span class="chlogo no" aria-hidden="true">${esc(c.replace(/^ال|^قنا(ة|ة) |^قنوات |^تلفزيون /, '').charAt(0))}</span><span><bdi>${esc(c)}</bdi></span></li>`).join('')}</ul><p class="note">${r.note ? `${esc(r.note)} ` : ''}المصدر: ${esc(r.src)} (${esc(r.at)}). هذا ناقل البطولة، وقد لا تُنقل كل مباراة.</p></section>`;
+  return `<section class="frame ar"><h4>${r.some ? 'مباريات من هذه البطولة نُقلت على' : 'الناقل المعلن للبطولة'}</h4><ul class="tiles chan">${r.ch.map(c => `<li class="tile">${satLink(c, `<span class="chlogo no" aria-hidden="true">${esc(c.replace(/^ال|^قنا(ة|ة) |^قنوات |^تلفزيون /, '').charAt(0))}</span><span><bdi>${esc(c)}</bdi></span>`)}</li>`).join('')}</ul><p class="note">${r.note ? `${esc(r.note)} ` : ''}المصدر: ${esc(r.src)} (${esc(r.at)}). هذا ناقل البطولة، وقد لا تُنقل كل مباراة.</p></section>`;
 }
 function tabsOf(m, d) {
   const wait = m.state === 'pre', has = !!(d?.home?.xi?.length || d?.away?.xi?.length), t = [];
