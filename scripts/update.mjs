@@ -383,9 +383,11 @@ const arabic = s => latin.reduce((t, [re, to]) => t.replace(re, to), s);
 for (const n of auto) { if (!n.feed) { n.title = arabic(n.title); n.text = arabic(n.text); } }
 // أخبار الصحافة العربية، وصورة اللاعب من كومنز إن ذُكر اسمه
 const known = [...store.players, ...arabStore.players].map(p => [ar(p.name), p.name]).concat(STARS.map(s => [s[1], s[0]])).filter(([a, n]) => /\s/.test(a) && photos[n]);
-const taken = new Set(auto.map(n => n.id));
+const taken = new Map(auto.map(n => [n.id, n]));
 for (const n of await feedNews({ now, problems })) {
-  if (taken.has(n.id)) continue;
+  // الخبر المحفوظ من قبل يأخذ نص المصدر ورابطه الحاليين
+  const old = taken.get(n.id);
+  if (old) { if (old.feed) Object.assign(old, { title: n.title, text: n.text || old.text, sources: n.sources }); continue; }
   const p = known.find(([a]) => n.title.includes(a));
   auto.push({ ...n, pic: p ? { f: photos[p[1]] } : null });
 }
