@@ -21,7 +21,7 @@ async function uae() {
   const first = await get(base), page = await first.text();
   const season = JSON.parse(page.match(/var season\s*=\s*(\{[\s\S]*?\});/)[1]);
   const current = page.match(/<option value="(\d+)"\s+selected/)[1];
-  const id = season[current].find(x => /pro league$/i.test(x.name) && !/u\d/i.test(x.name)).id;
+  const id = season[current].find(x => /pro league$/i.test(x.name) && !/u\d/i.test(x.name)).id; uaeSeason = id;
   const cookie = first.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
   const { html } = await (await get(`${base}/list?seasonCompetitionId=${id}&teamId=`, { cookie, 'x-requested-with': 'XMLHttpRequest' })).json();
   return html.split('section-standing__item accordion-title').slice(1).map(row => {
@@ -31,6 +31,21 @@ async function uae() {
     return { name, ar: Object.entries(UAE_AR).find(([k]) => name.toLowerCase().includes(k))?.[1], p, w, d, l, gf, ga, gd, pts };
   });
 }
+
+// لوائح الهدافين وصناع الأهداف كما تنشرها الرابطتان
+async function qatarScorers() {
+  const page = await (await get('https://www.qsl.qa/ar/doha-bank-stars-league-top-scorer-standings')).text(), t = page.match(/<table[\s\S]*?<\/table>/)?.[0] || '';
+  return { goals: (t.match(/<tr[\s\S]*?<\/tr>/g) || []).map(r => { const c = r.match(/<td[\s\S]*?<\/td>/g) || []; return c.length > 4 ? { name: text(c[1]), team: c[3].match(/title="([^"]+)"/)?.[1] || text(c[3]), goals: +text(c[4]) } : null; }).filter(Boolean) };
+}
+async function uaeScorers() {
+  const page = await (await get('https://www.uaeproleague.ae/en/stats')).text(), id = page.match(/<option[^>]*value="([0-9a-f-]{36})"[^>]*>\s*(?:ADNOC )?Pro League\s*</i)?.[1] || page.match(/id="statMainCompetition"[\s\S]*?value="([0-9a-f-]{36})"/)?.[1] || await uaeId();
+  const list = async type => {
+    const { html } = await (await get(`https://www.uaeproleague.ae/en/stats/getPlayerStat?${new URLSearchParams({ seasonCompetition: id, club: '', type })}`, { 'x-requested-with': 'XMLHttpRequest' })).json();
+    return html.split('class="dataCellWrap"').slice(1).map(r => { const c = k => text(r.match(new RegExp(`class="cell ${k}">([\\s\\S]*?)</div>`))?.[1] || ''), team = c('club'); return { name: c('name'), team: Object.entries(UAE_AR).find(([k]) => team.toLowerCase().includes(k))?.[1] || team, goals: +c('stats') }; });
+  };
+  return { goals: await list('65'), assists: await list('59') };
+}
+let uaeSeason = ''; const uaeId = async () => { if (!uaeSeason) await uae(); return uaeSeason; };
 
 // لا يُعتمد الجدول إلا إذا كان متسقاً حسابياً وليس أقدم من الموجود
 const sound = t => t.length >= 8 && t.every(r => r.name && r.p === r.w + r.d + r.l && r.gd === r.gf - r.ga && Number.isFinite(r.pts));
@@ -43,6 +58,13 @@ export async function official(arab, { now, problems }) {
       if (arab[key]?.table && played(table) < played(arab[key].table)) continue;
       arab[key] = { ...arab[key], table, source, at: now.toISOString() };
     } catch (e) { problems.push(`official ${key}: ${e.message}`); }
+  }
+  for (const [key, load, source] of [['qa', qatarScorers, 'الموقع الرسمي لدوري نجوم قطر'], ['ae', uaeScorers, 'الموقع الرسمي لرابطة المحترفين الإماراتية']]) {
+    try {
+      const clean = l => (l || []).filter(x => x.name && x.goals > 0).sort((a, b) => b.goals - a.goals).slice(0, 20), { goals, assists } = await load(), s = clean(goals);
+      if (s.length < 3) throw new Error('لائحة هدافين غير مكتملة');
+      arab[key] = { ...arab[key], scorers: s, ...(assists && { assists: clean(assists) }), scorersSource: source, scorersAt: now.toISOString(), scorersSeason: arab[key]?.season };
+    } catch (e) { problems.push(`scorers ${key}: ${e.message}`); }
   }
   return arab;
 }

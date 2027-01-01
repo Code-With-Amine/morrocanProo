@@ -25,7 +25,8 @@ const title = (h, a) => {
 // أهداف المحترفين المغاربة ثم حصيلة يومية لنتائج فرقهم
 function moroccan(matches) {
   const out = [], days = {};
-  for (const m of matches.filter(m => m.state === 'post')) {
+  // المؤجلة والملغاة تأتي بنتيجة 0-0، وليست نتيجة
+  for (const m of matches.filter(m => m.state === 'post' && !/POSTPONED|CANCEL|ABANDON/.test(m.status || ''))) {
     (days[m.day] ||= []).push(m);
     const by = {};
     for (const g of m.goals) (by[g.name] ||= []).push(g);
@@ -44,7 +45,7 @@ function moroccan(matches) {
       return `${m.league}: ${sentence(m.home, m.away)} (${squads.join('؛ ')}).`;
     });
     if (lines.length) out.push({ id: `a-day-${day}`, section: 'ma', cat: 'match', date: l[l.length - 1].date, logo: '', cands: l.flatMap(m => m.players.map(p => p.name)),
-      title: `حصيلة ${dayText(day)}: نتائج فرق المحترفين المغاربة (${lines.length} ${lines.length > 10 ? 'مباراة' : 'مباريات'})`, text: lines.join('\n\n') });
+      title: `حصيلة ${dayText(day)}: نتائج فرق المحترفين المغاربة (${lines.length} ${lines.length > 2 && lines.length < 11 ? 'مباريات' : 'مباراة'})`, text: lines.join('\n\n') });
   }
   return out;
 }

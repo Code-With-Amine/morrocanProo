@@ -27,13 +27,15 @@ const empty = t => `<p class="empty">${t}</p>`;
 const table = (head, rows) => `<section class="group wide"><div class="scroll"><table class="std"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></section>`;
 const name = (l, n) => `<span class="tm">${img(l)}<bdi>${esc(n)}</bdi></span>`;
 
-export async function espnScorers(slug) {
+export async function espnScorers(slug, kind = 'goalsLeaders') {
   const j = await get(`${SITE}/${slug}/statistics`);
-  const l = j.stats?.find(s => s.name === 'goalsLeaders')?.leaders || [];
+  const l = j.stats?.find(s => s.name === kind)?.leaders || [];
   return l.slice(0, 20).map(x => ({ name: x.athlete.displayName, team: x.athlete.team?.displayName || '', logo: x.athlete.team?.logos?.[0]?.href || '', goals: x.value }));
 }
-export const scorersHtml = (l, tr = x => x) => l.length ? table(['#', 'اللاعب', 'الفريق', 'الأهداف'], l.map((s, i) => `<tr><td>${i + 1}</td><td><bdi>${esc(s.name)}</bdi></td><td>${name(s.logo, tr(s.team))}</td><td>${esc(s.goals)}</td></tr>`)) : empty('لم تتوفر لائحة الهدافين بعد.');
-export const wikiTable = d => table(['#', 'الفريق', 'لعب', 'فاز', 'تعادل', 'خسر', 'له', 'عليه', 'الفارق', 'النقاط'],
-  d.table.map((t, i) => `<tr><td>${i + 1}</td><td>${name('', t.ar || t.name)}</td>${[t.p, t.w, t.d, t.l, t.gf, t.ga, t.gd, t.pts].map(v => `<td>${esc(v)}</td>`).join('')}</tr>`))
-  + `<p class="note">المصدر: ${esc(d.source || 'ويكيبيديا')}. آخر جلب: <bdi>${esc(String(d.at || '').slice(0, 10))}</bdi></p>`;
+export const scorersHtml = (l, tr = x => x, what = 'الأهداف') => l.length ? table(['#', 'اللاعب', 'الفريق', what], l.map((s, i) => `<tr><td>${i + 1}</td><td><bdi>${esc(s.name)}</bdi></td><td>${name(s.logo, tr(s.team))}</td><td>${esc(s.goals)}</td></tr>`)) : empty('لم تتوفر لائحة الهدافين بعد.');
+const HEAD = ['#', 'الفريق', 'لعب', 'فاز', 'تعادل', 'خسر', 'له', 'عليه', 'الفارق', 'النقاط'];
+const line = (t, i) => `<tr><td>${i + 1}</td><td>${name('', t.ar || t.name)}</td>${[t.p, t.w, t.d, t.l, t.gf, t.ga, t.gd, t.pts].map(v => `<td>${esc(v)}</td>`).join('')}</tr>`;
+export const wikiTable = d => { const gs = [...new Set(d.table.map(t => t.g).filter(Boolean))], when = d.asOf || d.at;
+  return (gs.length ? gs.map(g => `<h3 class="group-title">المجموعة ${esc(g)}</h3>${table(HEAD, d.table.filter(t => t.g === g).map(line))}`).join('') : table(HEAD, d.table.map(line)))
+  + `<p class="note">المصدر: ${esc(d.source || 'ويكيبيديا')}. آخر تحديث للأرقام: ${when ? new Intl.DateTimeFormat('ar-MA-u-nu-latn', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(when)) : 'غير محدد'}.</p>`; };
 export const teamsHtml = teams => teams.length ? `<ul class="clubs">${teams.map(t => `<li>${img(t.logo)}<bdi>${esc(t.name)}</bdi></li>`).join('')}</ul>` : empty('لم تتوفر لائحة الفرق بعد.');

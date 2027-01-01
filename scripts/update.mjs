@@ -5,7 +5,10 @@ import { LABELS, issues, hasRepo } from './issues.mjs';
 import { SECTIONS } from '../site/sections.js';
 import { autoNews } from './autonews.mjs';
 import { newsItems } from './sheet.mjs';
-import { arabLeagues, market } from './extra.mjs';
+import { arabLeagues, market, marketPros } from './extra.mjs';
+import { kooora } from './kooora.mjs';
+import { unvideo, empty as hollow, status, dedupe, enricher, standings } from './context.mjs';
+import { arabicNames as squadNames, squads as nationalSquads, mergePros, nameKey, clubKey } from './pros.mjs';
 import { official } from './official.mjs';
 import { updateRounds, arabMatches, mergeTables } from './fixtures.mjs';
 import { feedNews } from './feeds.mjs';
@@ -63,11 +66,12 @@ async function arabicNames(list) {
   const todo = [...new Set(list)].filter(n => n && !AR_NAMES[n] && !AR_TEAMS[n] && !names[n] && !/[\u0600-\u06ff]/.test(n));
   (await translate(todo, 'en')).forEach((t, i) => { if (t) names[todo[i]] = t; });
 }
-const ar = n => AR_NAMES[n] || AR_TEAMS[n] || names[n] || n;
+const wikiNames = {}; // أسماء لاعبي المنتخبات كما في ويكيبيديا العربية
+const ar = n => AR_NAMES[n] || AR_TEAMS[n] || wikiNames[n] || names[n] || n;
 
 // ---------- اللاعبون (مرة كل صباح) ----------
 const ARAB_NAT = [['^algeria', 'dz'], ['^egypt', 'eg'], ['^tunisia', 'tn'], ['^saudi', 'sa'], ['^qatar', 'qa'], ['united arab emirates', 'ae'], ['^iraq', 'iq'], ['^jordan$', 'jo'], ['^syria', 'sy'], ['^lebanon', 'lb'],
-  ['^palestin', 'ps'], ['^libya', 'ly'], ['^sudan$', 'sd'], ['^yemen', 'ye'], ['^oman$', 'om'], ['^kuwait', 'kw'], ['^bahrain', 'bh'], ['^mauritania', 'mr']];
+  ['^palestin', 'ps'], ['^libya', 'ly'], ['^sudan$', 'sd'], ['^yemen', 'ye'], ['^oman$', 'om'], ['^kuwait', 'kw'], ['^bahrain', 'bh'], ['^mauritania', 'mr'], ['^comoros', 'km'], ['^somalia$', 'so'], ['^djibouti', 'dj']];
 async function youngTalents() {
   const U17 = `${API}/fifa.world.u17`;
   const list = (await get(`${U17}/teams?limit=100`)).sports[0].leagues[0].teams.map(x => x.team)
@@ -83,7 +87,9 @@ async function youngTalents() {
   });
   return out;
 }
-async function crawlPlayers(old, oldArabs = []) {
+async function crawlPlayers(old, oldArabs = [], lists = []) {
+  // من تسجله ESPN بجنسية أوروبية وهو في قائمة منتخب عربي: الاسم والعمر معاً
+  const capList = new Map(lists.map(p => [nameKey(p.name), p])), capped = a => { const p = capList.get(nameKey(a.displayName)); return p && a.age && p.age && Math.abs(a.age - p.age) <= 1 ? p.nat : ''; };
   const leagues = LEAGUES.filter(l => l.slug);
   const teams = [], covered = new Set();
   await pool(leagues, 6, async l => {
@@ -100,8 +106,8 @@ async function crawlPlayers(old, oldArabs = []) {
     try { j = await get(`${API}/${l.slug}/teams/${team.id}/roster`); } catch (e) { failed.add(String(team.id)); throw e; }
     for (const a of (j.athletes || []).flatMap(x => x.items || [x])) {
       const nat = [a.citizenship, a.citizenshipCountry?.name, a.flag?.alt].filter(Boolean).join('|');
-      const morocco = /morocc/i.test(nat) || (a.displayName in AR_NAMES && a.displayName !== 'Bono');
-      const other = !morocco && ARAB_NAT.find(([re]) => new RegExp(re, 'i').test(nat.split('|')[0]))?.[1];
+      const list = capped(a), morocco = list === 'ma' || /morocc/i.test(nat) || (a.displayName in AR_NAMES && a.displayName !== 'Bono');
+      const other = !morocco && (list || ARAB_NAT.find(([re]) => new RegExp(re, 'i').test(nat.split('|')[0]))?.[1]);
       // السعوديون في دوريهم ليسوا محترفين في الخارج
       if (!morocco && (!other || (other === 'sa' && l.slug.startsWith('ksa')))) continue;
       const row = { id: String(a.id), name: a.displayName, team: team.displayName, teamId: String(team.id), logo: team.logos?.[0]?.href || '',
@@ -118,7 +124,7 @@ async function crawlPlayers(old, oldArabs = []) {
   const known = new Set(players.map(p => norm(p.name)));
   for (const p of wiki) if (!known.has(norm(p.name))) { known.add(norm(p.name)); players.push(p); }
   const uniq = new Map(players.map(p => [`${p.id}|${p.teamId}`, p]));
-  return { players: [...uniq.values()], arabs: [...arabs.values()], covered: covered.size };
+  return { players: [...uniq.values()], arabs: [...arabs.values()], covered: covered.size, teams: Object.fromEntries(teams.map(({ l, team }) => [clubKey(team.displayName), [String(team.id), l.slug, team.displayName, l.cc, l.tier, team.logos?.[0]?.href || '', l.name]])) };
 }
 const PREFIX = `PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX p: <http://www.wikidata.org/prop/>
 PREFIX ps: <http://www.wikidata.org/prop/statement/> PREFIX pq: <http://www.wikidata.org/prop/qualifier/> PREFIX skos: <http://www.w3.org/2004/02/skos/core#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n`;
@@ -290,9 +296,19 @@ const meta = await load('meta.json', {});
 let store = await load('players.json', { players: [] });
 let arabStore = await load('arabs.json', { players: [] });
 const today = now.toISOString().slice(0, 10);
+// من لا تغطيهم ESPN: قوائم المنتخبات الـ22 (كل ثلاثة أيام) ومجموعة بيانات القيم السوقية (كل أسبوع)
+const pros = await load('pros.json', { squads: {}, market: [] });
+if (FORCE || !meta.prosAt || +now - new Date(meta.prosAt) > 72 * 36e5) {
+  const got = await nationalSquads({ problems });
+  const had = {}; for (const p of Object.values(pros.squads).flatMap(x => x.l)) if (p.ar != null) had[p.page || p.name] = p.ar;
+  for (const p of Object.values(got).flatMap(x => x.l)) if (had[p.page || p.name] != null) p.ar = had[p.page || p.name];
+  Object.assign(pros.squads, got); if (Object.keys(got).length >= 15) meta.prosAt = now.toISOString();
+  await save('pros.json', pros);
+}
 let transfers = (await load('transfers.json', { list: [] })).list;
 if (FORCE || !store.players.length || !arabStore.players.length || (meta.fullDay !== today && now.getUTCHours() >= 5)) {
-  const r = await crawlPlayers(store.players, arabStore.players);
+  const r = await crawlPlayers(store.players, arabStore.players, [...Object.values(pros.squads).flatMap(x => x.l), ...pros.market]);
+  if (r.covered > 20) { pros.teams = r.teams; await save('pros.json', pros); }
   const was = new Map([...store.players, ...arabStore.players].filter(p => p.src === 'espn').map(p => [p.id, p]));
   const moved = [...r.players, ...r.arabs].filter(p => p.src === 'espn' && was.has(p.id) && was.get(p.id).teamId !== p.teamId)
     .map(p => ({ id: p.id, name: p.name, nat: p.nat || 'ma', from: was.get(p.id).team, to: p.team, logo: p.logo, date: now.toISOString() }));
@@ -301,13 +317,28 @@ if (FORCE || !store.players.length || !arabStore.players.length || (meta.fullDay
   if (r.covered && r.arabs.length) { arabStore = { updated: now.toISOString(), players: r.arabs }; }
   if (r.players.length) { store = { updated: now.toISOString(), players: r.players }; if (r.covered) meta.fullDay = today; }
 }
+await squadNames(pros.squads, { problems });
+for (const p of Object.values(pros.squads).flatMap(x => x.l)) if (p.ar) wikiNames[p.name] = p.ar;
+{
+  const extra = ['wikipedia', 'dataset'], espn = l => l.filter(p => !extra.includes(p.src));
+  const add = (list, want) => {
+    let out = espn(list);
+    for (const [cc, { l, at }] of Object.entries(pros.squads)) if (want(cc)) out = mergePros(out, l, 'wikipedia', at).list;
+    return mergePros(out, pros.market.filter(p => want(p.nat)), 'dataset', pros.marketAt).list.map(link);
+  };
+  // النادي موجود في ESPN: نربط اللاعب به ليظهر شعاره ومبارياته
+  const link = p => { const t = extra.includes(p.src) && pros.teams?.[clubKey(p.team)]; return t && t[3] === p.cc ? { ...p, teamId: t[0], slug: t[1], team: t[2], tier: t[4], logo: t[5], league: t[6] } : p; };
+  store.players = add(store.players, cc => cc === 'ma'); arabStore.players = add(arabStore.players, cc => cc !== 'ma');
+}
 const oldEvents = (await load('matches.json', { events: [] })).events;
 let matches = await crawlMatches([...store.players, ...arabStore.players], oldEvents, meta);
 // الدوريات العربية التي لا تغطيها ESPN
 const rounds = await updateRounds(await load('rounds.json', {}), { now, budget: FORCE ? 240 : 40, problems });
 await save('rounds.json', rounds);
-const oldTv = new Map(oldEvents.filter(e => e.tv).map(e => [e.id, e.tv]));
-matches = [...matches.filter(m => !m.id.startsWith('tsdb')), ...arabMatches(rounds, now).map(m => (oldTv.has(m.id) ? { ...m, tv: oldTv.get(m.id) } : m))].sort((a, b) => a.date.localeCompare(b.date));
+const oldEv = new Map(oldEvents.map(e => [e.id, e]));
+// نبقي القناة وما صححه المصدر الثاني (النتيجة ورابط التفاصيل)
+const keep = m => { const o = oldEv.get(m.id); return !o ? m : { ...m, ...(o.tv && { tv: o.tv }), ...(o.ko && { ko: o.ko, ...(o.state === 'post' && m.state !== 'post' && { state: 'post', clock: o.clock, home: { ...m.home, score: o.home.score }, away: { ...m.away, score: o.away.score } }) }) }; };
+matches = [...matches.filter(m => !/^(tsdb|ko-)/.test(m.id)), ...arabMatches(rounds, now).map(keep), ...oldEvents.filter(m => m.id.startsWith('ko-') && Math.abs(Date.parse(m.date) - now) < 12 * 864e5)].sort((a, b) => a.date.localeCompare(b.date));
 await crawlTv(matches, meta);
 await save('leagues.json', await leagueLogos(await load('leagues.json', {})));
 await findPhotos([...STARS.map(s => s[0]), ...store.players.map(p => p.name)]);
@@ -355,18 +386,21 @@ for (const n of await feedNews({ now, problems })) {
   const p = known.find(([a]) => n.title.includes(a));
   auto.push({ ...n, pic: p ? { f: photos[p[1]] } : null });
 }
-const list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...edited];
+let list = [...await published(store.players, before.filter(a => !a.auto && !a.sheet && !a.hand)), ...auto, ...edited];
 // الأرشيف: الأخبار الآلية القديمة تبقى في الموقع (حتى 1500 خبر)
 const current = new Set(list.map(n => n.id));
 list.push(...before.filter(a => a.auto && !current.has(a.id)).slice(0, 1500));
 list.sort((a, b) => b.date.localeCompare(a.date));
+// لا عنوان يعد بفيديو غير موجود، ولا الخبر نفسه مرتين، ولا صفحة «أين تشاهد» بلا خبر
+for (const n of list) { if (n.feed) n.sources = n.sources.map(x => ({ ...x })); if (!n.video) n.title = unvideo(n.title); }
+{ const all = list.length; let twins; list = list.filter(n => !hollow(n)); const thin = all - list.length; [list, twins] = dedupe(list); console.log(`أخبار مكررة دُمجت: ${twins} | بلا محتوى: ${thin}`); }
 await save('players.json', store);
 await save('arabs.json', arabStore);
 for (const t of transfers) t.ar = ar(t.name);
 await save('transfers.json', { list: transfers });
 // ترتيب الدوريات العربية كل 6 ساعات، وقيم اللاعبين مرة في الأسبوع
 const stale = (k, hours) => FORCE || !meta[k] || +now - new Date(meta[k]) > hours * 36e5;
-if (stale('arabAt', 6)) { const arab = await arabLeagues({ now, old: await load('arab.json', {}), problems }); if (Object.keys(arab).length) { await save('arab.json', arab); meta.arabAt = now.toISOString(); } }
+if (stale('arabRun', 6)) { const arab = await arabLeagues({ now, old: await load('arab.json', {}), problems }); if (Object.keys(arab).length) { await save('arab.json', arab); meta.arabRun = now.toISOString(); } }
 // المواهب من قوائم بطولات الناشئين: مرة كل أسبوع، وعند فشل صفحة نبقي ما سبق ونعيد المحاولة
 if (stale('squadsAt', 24 * 7)) {
   const before = problems.length, squads = await squadTalents({ now, problems });
@@ -380,9 +414,17 @@ if (stale('squadsAt', 24 * 7)) {
 await save('arab.json', mergeTables(await load('arab.json', {}), rounds, { now, ar: (k, n) => CLUBS[k]?.[n] || n }));
 // المواقع الرسمية تُقرأ كل ساعة وتحل محل جدول ويكيبيديا
 if (stale('officialAt', 1)) { await save('arab.json', await official(await load('arab.json', {}), { now, problems })); meta.officialAt = now.toISOString(); }
-if (stale('marketAt', 168)) {
+{
+  const arab = await load('arab.json', {}), games = await load('arabgames.json', {});
+  await kooora({ arab, games, matches, meta, now, problems, nameOf: (k, n) => CLUBS[k]?.[n] || n });
+  // أسماء الهدافين بالعربية
+  const people = Object.values(arab).flatMap(x => [...x.scorers || [], ...x.assists || []]); await arabicNames(people.map(p => p.name)); for (const p of people) p.name = ar(p.name);
+  await save('arab.json', arab); await save('arabgames.json', games);
+}
+if (stale('marketAt', 168) || (!pros.market.length && stale('marketTry', 12))) {
+  meta.marketTry = now.toISOString();
   try {
-    const l = await market();
+    const l = await market(now); if (marketPros.length) { Object.assign(pros, { market: marketPros, marketAt: today }); await save('pros.json', pros); }
     if (l.length) {
       await findPhotos(l.map(p => p.name)); await arabicNames(l.map(p => p.name));
       for (const p of l) { p.photo = photos[p.name] || ''; p.ar = ar(p.name); }
@@ -393,6 +435,8 @@ if (stale('marketAt', 168)) {
 await save('matches.json', { updated: now.toISOString(), events: matches });
 // سياسة الصور (scripts/images.mjs): صورة الشخص موضوع الخبر، وإلا رسم أصلي بدل صورة عامة
 const stadiums = JSON.parse(await readFile(new URL('../site/stadiums.json', import.meta.url), 'utf8')), gallery = await load('gallery.json', {});
+{ const today = now.toISOString().slice(0, 10).replace(/-/g, '');
+  list = [...new Map(list.map(n => [n.id, n])).values()].filter(n => !(/^a-day-/.test(n.id) && n.id.slice(6) > today)); } // لا يتكرر الخبر نفسه، ولا حصيلة ليوم لم يأت
 const was = new Map(before.filter(a => a.pic?.v === VERSION).map(a => [a.id, a]));
 for (const n of list) {
   const old = was.get(n.id);
@@ -402,6 +446,14 @@ for (const n of list) {
 const drawn = await illustrate(list, { store: gallery, squad: [...store.players, ...arabStore.players], stadiums, now, problems });
 console.log(`صور الأخبار: ${list.filter(n => n.pic?.who).length} بصورة صاحب الخبر | جديد: ${drawn.todo} | رسم أصلي: ${drawn.none}`);
 await save('gallery.json', gallery);
+// خلفية كل خبر من أرقام يوم نشره، تُكتب مرة واحدة ولا تتغير بعدها
+{
+  const old = new Map(before.filter(a => a.ctx).map(a => [a.id, a])), fresh = list.filter(n => !old.has(n.id) && +now - new Date(n.date) < 4 * 864e5 && !['moment', 'fans', 'talent'].includes(n.section) && !/^a-(tbl|day)/.test(n.id));
+  const enrich = fresh.length ? enricher({ players: [...store.players, ...arabStore.players], arab: await load('arab.json', {}), tables: await standings(problems), matches, teamsAr: TEAMS_AR, clubs: CLUBS, rights: JSON.parse(await readFile(new URL('../site/rights.json', import.meta.url), 'utf8')), now }) : null;
+  for (const n of list) { const o = old.get(n.id); if (o) { n.ctx = o.ctx; n.ctxAt = o.ctxAt; } const k = status(n); if (k) n.st = k; else delete n.st; }
+  let done = 0; for (const n of fresh) { const c = enrich(n).filter(p => !n.text.includes(p)); if (c.length) { n.ctx = c; n.ctxAt = now.toISOString(); done++; } }
+  console.log(`خلفية الأخبار: ${done} من ${fresh.length} جديدة`);
+}
 await save('articles.json', { updated: now.toISOString(), list });
 await save('names.json', names);
 await save('slugs.json', slugNames(meta.ids));

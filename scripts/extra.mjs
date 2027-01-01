@@ -85,14 +85,17 @@ export async function arabLeagues({ now, old, problems }) {
       if (done) break;
       const title = `${season(yr)} ${name}`;
       try {
-        const text = (await wiki({ action: 'parse', page: title, prop: 'wikitext', redirects: '1' })).parse?.wikitext; await sleep(1500);
+        const rev = (await wiki({ action: 'query', titles: title, prop: 'revisions', rvprop: 'content|timestamp', rvslots: 'main', redirects: '1' })).query?.pages?.[0]?.revisions?.[0], text = rev?.slots?.main?.content; await sleep(1500);
         if (!text) continue;
         const table = parseTable(text), scorers = parseScorers(text);
         if (!table.length) continue;
         const ar = await arabicTitles(text, [...table.map(t => t.name), ...scorers.flatMap(s => [s.name, s.team])]).catch(() => ({}));
         for (const t of table) if (ar[t.name]) t.ar = ar[t.name];
         for (const s of scorers) { if (ar[s.name]) s.name = ar[s.name]; s.team = ar[s.team] || s.team; }
-        out[key] = { badge: out[key]?.badge || '', season: season(yr), title, table, scorers, at: now.toISOString() }; done = true;
+        // ما جاء من مصدر أحدث في الموسم نفسه لا تعيده ويكيبيديا إلى الوراء
+        const was = out[key]?.season === season(yr) ? out[key] : { badge: out[key]?.badge || '' }, games = t => (t || []).reduce((s, r) => s + r.p, 0), newer = games(was.table) > games(table);
+        out[key] = { ...was, season: season(yr), title, ...(newer ? {} : { table, source: 'ويكيبيديا', at: now.toISOString(), asOf: rev.timestamp }),
+          ...(was.scorersSource && was.scorersSource !== 'ويكيبيديا' ? {} : { scorers, scorersSource: 'ويكيبيديا', scorersAt: rev.timestamp, scorersSeason: season(yr) }) }; done = true;
       } catch (e) { problems.push(`wikipedia ${title}: ${e.message}`); }
     }
     if (!done && names.length) problems.push(`wikipedia: لا ترتيب لدوري ${country}`);
@@ -119,8 +122,17 @@ export function csv(text) {
 const download = async f => { const r = await fetch(`${DATA}/${f}.csv.gz`, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return csv(gunzipSync(Buffer.from(await r.arrayBuffer())).toString()); };
 
 const NATS = { Morocco: 'ma', Algeria: 'dz', Tunisia: 'tn', Egypt: 'eg', 'Saudi Arabia': 'sa', Jordan: 'jo', Iraq: 'iq', Qatar: 'qa', 'United Arab Emirates': 'ae', Libya: 'ly', Sudan: 'sd', Syria: 'sy', Lebanon: 'lb', Palestine: 'ps', Yemen: 'ye', Oman: 'om', Kuwait: 'kw', Bahrain: 'bh', Mauritania: 'mr', Somalia: 'so', Djibouti: 'dj', Comoros: 'km' };
-export async function market() {
-  const all = (await download('players')).filter(p => NATS[p.country_of_citizenship] && +p.last_season >= 2025 && +p.market_value_in_eur > 0).sort((a, b) => b.market_value_in_eur - a.market_value_in_eur);
+// دوريات المجموعة ← بلدانها، لمعرفة من يلعب خارج بلده
+const COMP_LAND = { GB1: 'gb-eng', ES1: 'es', IT1: 'it', L1: 'de', FR1: 'fr', PO1: 'pt', NL1: 'nl', BE1: 'be', TR1: 'tr', GR1: 'gr', SC1: 'gb-sct', DK1: 'dk', RU1: 'ru', UKR1: 'ua', SA1: 'sa', BRA1: 'br', MLS1: 'us', ARG1: 'ar', MEX1: 'mx', A1: 'at', C1: 'ch', PL1: 'pl', RSK1: 'kr', JAP1: 'jp', KR1: 'hr', SER1: 'rs', RO1: 'ro', SE1: 'se', NO1: 'no', TS1: 'cz', AUS1: 'au', CDLP: 'cl', COLP: 'co' };
+const POSITION = { Goalkeeper: 'G', Defender: 'D', Midfield: 'M', Attack: 'F' };
+export let marketPros = [];
+export async function market(now = new Date()) {
+  const rows = await download('players'), year = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+  marketPros = rows.filter(p => NATS[p.country_of_citizenship] && +p.last_season >= year && p.current_club_name && COMP_LAND[p.current_club_domestic_competition_id]).map(p => {
+    const born = /^\d{4}-\d\d-\d\d/.exec(p.date_of_birth || '')?.[0] || '';
+    return { name: p.name, team: p.current_club_name, land: COMP_LAND[p.current_club_domestic_competition_id], pos: POSITION[p.position] || '', born, age: born ? Math.floor((now - new Date(born)) / 31557600000) : null, cm: +p.height_in_cm || null, caps: null, nat: NATS[p.country_of_citizenship] };
+  });
+  const all = rows.filter(p => NATS[p.country_of_citizenship] && +p.last_season >= 2025 && +p.market_value_in_eur > 0).sort((a, b) => b.market_value_in_eur - a.market_value_in_eur);
   const count = {}, players = all.filter(p => (count[p.country_of_citizenship] = (count[p.country_of_citizenship] || 0) + 1) <= (p.country_of_citizenship === 'Morocco' ? 200 : 50));
   const ids = new Set(players.map(p => p.player_id)), history = {};
   for (const v of await download('player_valuations')) if (ids.has(v.player_id)) (history[v.player_id] ||= []).push([v.date.slice(0, 10), +v.market_value_in_eur]);
