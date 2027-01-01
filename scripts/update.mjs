@@ -12,7 +12,7 @@ import { arabicNames as squadNames, squads as nationalSquads, mergePros, nameKey
 import { official } from './official.mjs';
 import { updateRounds, arabMatches, mergeTables } from './fixtures.mjs';
 import { feedNews } from './feeds.mjs';
-import { illustrate, gallery as fillGallery, latin as plainName, VERSION } from './images.mjs';
+import { illustrate, gallery as fillGallery, latin as plainName, LIC, VERSION } from './images.mjs';
 import { identify, enrich as enrichPhotos, shelf, clubNames } from './library.mjs';
 import { NAT as NATS_AR } from '../site/nats.js';
 import { squadTalents } from './talents.mjs';
@@ -455,7 +455,7 @@ console.log(`صور الأخبار: ${list.filter(n => n.pic?.who).length} بص�
   await fillGallery(gallery, ours, now, problems, 75);
   // الصورة الرئيسية في ملف اللاعب جزء من أرشيفه أيضاً
   for (const p of ours) { const f = photos[p.en]?.replace(/_/g, ' '), g = gallery[p.q] ||= { l: [] }; if (f && !g.l.some(x => x.f === f)) g.l.push({ f, w: 0, h: 0, d: '', by: '', first: true, base: 1 }); }
-  await enrichPhotos(gallery, { problems });
+  await enrichPhotos(gallery, { problems, LIC });
   const stars = [...new Map(list.filter(n => n.pic?.q).map(n => [n.pic.q, n.pic.who]))].map(([q, ar]) => ({ q, ar, en: '', land: drawn.dir.byId.get(q)?.land }));
   const people = shelf(gallery, [...ours, ...stars], clubNames({}, [...store.players, ...arabStore.players], ar));
   for (const n of list) { const x = n.pic?.q && gallery[n.pic.q]?.l.find(x => x.f === n.pic.f); if (x) { if (x.lic) n.pic.lic = x.lic; if (x.by) n.pic.by = x.by; } }

@@ -96,7 +96,7 @@ export function usable(p, rows) {
   return varied([...seen.values()].sort((a, b) => b.first - a.first || b.d.localeCompare(a.d))).slice(0, 36);
 }
 const SHAPE = 4; // زيادته تعيد قراءة كل معرض
-const LIC = { Q18199165: 'CC BY-SA 4.0', Q20007257: 'CC BY 4.0', Q6938433: 'CC0', Q14946043: 'CC BY-SA 3.0', Q14947546: 'CC BY 3.0', Q19068220: 'CC BY-SA 2.0', Q19125117: 'CC BY 2.0', Q18810333: 'CC BY 2.5', Q19113751: 'CC BY-SA 2.5', Q99240437: 'CC BY-SA 2.5 ES', Q75770766: 'CC BY 3.0 BR', Q47001652: 'CC BY-SA 1.0', Q98592850: 'ملكية عامة', Q50829104: 'GFDL 1.2' };
+export const LIC = { Q18199165: 'CC BY-SA 4.0', Q20007257: 'CC BY 4.0', Q6938433: 'CC0', Q14946043: 'CC BY-SA 3.0', Q14947546: 'CC BY 3.0', Q19068220: 'CC BY-SA 2.0', Q19125117: 'CC BY 2.0', Q18810333: 'CC BY 2.5', Q19113751: 'CC BY-SA 2.5', Q99240437: 'CC BY-SA 2.5 ES', Q75770766: 'CC BY 3.0 BR', Q47001652: 'CC BY-SA 1.0', Q98592850: 'ملكية عامة', Q50829104: 'GFDL 1.2' };
 export async function gallery(store, people, now, problems, max = 90) {
   const old = g => !g?.at || g.s !== SHAPE || +now - new Date(g.at) > 10 * 864e5, todo = [...new Map(people.filter(p => p.q && old(store[p.q])).map(p => [p.q, p])).values()].slice(0, max);
   for (let i = 0; i < todo.length; i += 15) {
@@ -112,7 +112,7 @@ export async function gallery(store, people, now, problems, max = 90) {
   }
   // كثير من الصور لا تحمل وسم «من يظهر فيها»: نبحث بالاسم لمن صوره قليلة
   let fails = 0;
-  for (const p of todo.filter(p => store[p.q] && store[p.q].l.length < 6)) {
+  for (const p of todo.filter(p => store[p.q] && store[p.q].l.length < 6).slice(0, 12)) {
     try {
       const r = await fetch(`https://commons.wikimedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', generator: 'search', gsrsearch: `intitle:"${p.en}" filetype:bitmap`, gsrnamespace: '6', gsrlimit: '30', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist|DateTimeOriginal|LicenseShortName', maxlag: '5' })}`, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'football-news-site/1.0 (static site build)' } });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);

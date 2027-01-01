@@ -20,7 +20,7 @@ const wall = (l, c, who, base, f) => {
   const list = f ? l.filter(x => key(x).includes(f)) : l;
   return `${picks.length > 2 ? `<div class="tabs shelf">${picks.map(([t, k]) => `<a class="tab" href="${base}${k ? `~${encodeURIComponent(k)}` : ''}" ${k === f ? 'aria-current="true"' : ''}><bdi>${c.esc(t)}</bdi></a>`).join('')}</div>` : ''}${c.paged(list, 24, part => `<div class="wall">${part.map(x => shot(x, c, x.who || who)).join('')}</div>`)}`;
 };
-const nav = on => `<div class="tabs shelf">${[['', 'اللاعبون'], ['clubs', 'الأندية'], ['nations', 'المنتخبات']].map(([k, t]) => `<a class="tab" href="#/photos${k ? `/${k}` : ''}" ${k === on ? 'aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
+const nav = on => `<div class="tabs shelf">${[['', 'اللاعبون'], ['clubs', 'الأندية'], ['nations', 'المنتخبات']].filter(([k]) => !k || teams(k[0]).length).map(([k, t]) => `<a class="tab" href="#/photos${k ? `/${k}` : ''}" ${k === on ? 'aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 const tile = (href, x, t, n, c) => `<a class="album" href="${href}"><img src="${c.esc(c.file(x.f, 330))}" alt="" loading="lazy" decoding="async"><b><bdi>${c.esc(t)}</bdi></b><small>${count(n)}</small></a>`;
 export function photosPage(arg, c) {
   load(c.redraw); if (!lib) return '<p class="empty">جارٍ التحميل…</p>';
