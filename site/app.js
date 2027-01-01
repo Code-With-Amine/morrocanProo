@@ -470,7 +470,7 @@ ${cms?.noCover ? '' : cms?.cover ? `<figure><img src="${url(cms.cover)}" alt="${
 ${cms ? `${cms.body}${/^https:\/\//.test(cms.sourceUrl || '') ? `<p class="note"><a class="link" href="${esc(cms.sourceUrl)}" target="_blank" rel="noopener nofollow">رابط المصدر الأصلي</a></p>` : ''}` : paragraphs(n.text)}${n.also ? `<p>وأورد ${esc(n.also.src)}: ${esc(n.also.text)}</p>` : ''}
 ${!n.cms && n.ctx?.length ? `<section class="ctx"><h2>خلفية الخبر وأرقامه</h2>${n.ctx.map(p => `<p>${esc(p)}</p>`).join('')}<p class="note">أرقام يوم ${D.format(new Date(n.ctxAt || n.date))}، من بيانات الموقع (ESPN وكووورة ومواقع الروابط الرسمية وويكيبيديا).</p></section>` : ''}
 <div class="ad-slot" data-ad="story-end" hidden></div>
-${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}</li>`).join('')}</ul>` : ''}</article>
+${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}${/^https?:\/\//.test(x.url || '') ? `: <a class="link" href="${esc(x.url)}" target="_blank" rel="noopener nofollow">الخبر كاملاً في موقع المصدر</a>` : ''}</li>`).join('')}</ul>` : ''}</article>
 ${more(r.name ? `المزيد عن ${esc(r.name)}` : '', r.same)}${more('أخبار ذات صلة', r.near)}${commentsBox(`story:${n.id}`)}`;
   },
   search() {

@@ -1,4 +1,5 @@
-// أخبار كرة القدم من خلاصات RSS لمواقع عربية: العنوان ومقتطف قصير مع ذكر المصدر
+// أخبار كرة القدم من خلاصات RSS لمواقع عربية: العنوان والملخص الذي ينشره المصدر في خلاصته كاملاً، مع رابطه.
+// لا نأخذ content:encoded لأنه نص المقال كله، وهو ملك ناشره
 import { createHash } from 'node:crypto';
 // [المصدر، الرابط، بلد المصدر، عام (ليس رياضياً فقط)، فرق التوقيت لمواعيد بلا منطقة]
 const FEEDS = [
@@ -32,21 +33,25 @@ export const COUNTRY = {
 };
 const ARAB = /الأردن|الأردني|الكويت|الكويتي|البحرين|العماني|سلطنة عمان|السودان|السوداني|سوريا|السوري|لبنان|اللبناني|فلسطين|اليمن|اليمني|موريتانيا/;
 const category = t => /انتقال|يتعاقد|التعاقد|صفقة|إعارة|الميركاتو|يضم|ينضم|وقع عقد/.test(t) ? 'transfer' : /إصابة|يغيب|الإصابة/.test(t) ? 'injury' : /(?<!است)هدف|يسجل|سجل|ثنائية|هاتريك/.test(t) ? 'goal' : /يؤكد|قال|تصريح|يكشف|يقول|يعرب/.test(t) ? 'quote' : 'general';
-const excerpt = s => s.length > 220 ? `${s.slice(0, 220).replace(/\s+\S*$/, '')}…` : s;
+// الملخص لا يُقطع. إذا وضع المصدر نصاً طويلاً جداً مكانه وقفنا عند آخر جملة تامة
+const MAX = 1500;
+const whole = s => { if (s.length <= MAX) return s; const cut = s.slice(0, MAX), end = Math.max(...['.', '!', '؟', '\n'].map(c => cut.lastIndexOf(c))); return end > 400 ? cut.slice(0, end + 1).trim() : `${cut.replace(/\s+\S*$/, '')}…`; };
+// يحافظ على فقرات الملخص
+const paras = s => unent(unent(s)).replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[\s]*/g, '\n').trim();
 // البلد الذي يتحدث عنه الخبر: أول ما يطابق العنوان، ثم النص، ثم بلد المصدر
 const countryOf = (title, text, home) => [title, text].map(s => Object.keys(COUNTRY).find(cc => COUNTRY[cc].test(s))).find(Boolean) || home;
 
 export function parseFeed(xml, [source, , home, general, offset], now) {
   return [...xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)].flatMap(([x]) => {
     const tag = t => x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] || '';
-    const title = strip(tag('title')), text = excerpt(strip(tag('description')).replace(/(The post|ظهرت المقالة|ظهر أولا).*$/, '').trim());
+    const title = strip(tag('title')), text = whole(paras(tag('description')).replace(/(The post|ظهرت المقالة|ظهر أولا)[\s\S]*$/, '').trim());
     const when = strip(tag('pubDate') || tag('publication_time')), date = new Date(offset && !/GMT|[+-]\d{2}:?\d{2}$/.test(when) ? `${when} GMT${offset.replace(':', '')}` : when);
     const all = `${title} ${text}`, category_ = strip(tag('category'));
     if (!title || !(+date) || now - date > 72 * 36e5 || OTHER.test(all) || !(general ? SURE.test(all) || (/رياض/.test(category_) && FOOT.test(all)) : FOOT.test(all))) return [];
     const cc = countryOf(title, text, ARAB.test(title) ? '' : home);
     const section = cc === 'ma' ? 'ma' : cc || ARAB.test(all) ? 'arab' : 'world';
     return [{ id: `f-${createHash('sha1').update(strip(tag('link')) || title).digest('hex').slice(0, 12)}`, title, text, section, cc: cc || null, nat: cc === 'ma' ? 'ma' : null, cat: category(title),
-      date: (date > now ? now : date).toISOString(), sources: [{ name: source }], auto: true, feed: true }];
+      date: (date > now ? now : date).toISOString(), sources: [{ name: source, ...(/^https?:\/\//.test(strip(tag('link'))) && { url: strip(tag('link')) }) }], auto: true, feed: true }];
   }).slice(0, 14);
 }
 
