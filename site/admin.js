@@ -48,8 +48,9 @@ async function fromSite(data) {
   app.querySelector('form.fix').scrollIntoView();
 }
 function panel({ news, messages = [], stats, visits, pending, approved, comments, live }) {
-  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn ghost" href="#new">✍️ اكتب مقالة جديدة</a> <a class="btn ghost" href="#live">YallahPro Live</a> <a class="btn ghost" href="#community">المجتمع والتوقعات</a> <a class="btn ghost" href="#satadmin">SAT GUIDE</a> <a class="btn ghost" href="#hubadmin">القيم والصفقات</a></p>
-<form class="draft post" id="new"><h2>منشور جديد</h2>
+  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn" href="editor.html?key=new">✍️ مقال جديد بالمحرر</a> <a class="btn ghost" href="#content">آخر التعديلات</a> <a class="btn ghost" href="#live">YallahPro Live</a> <a class="btn ghost" href="#community">المجتمع والتوقعات</a> <a class="btn ghost" href="#satadmin">SAT GUIDE</a> <a class="btn ghost" href="#hubadmin">القيم والصفقات</a></p>
+<section id="content"></section>
+<form class="draft post" id="new"><h2>منشور سريع (قصير)</h2>
 <label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>
 <label>العنوان<input type="text" name="title" required maxlength="200"></label><label>النص<textarea name="text" required></textarea></label>
 <label>النوع<select name="cat">${options(CAT, 'general')}</select></label>
@@ -74,9 +75,19 @@ ${review(pending, approved, comments)}
 <h2>منشوراتي (${news.length})</h2>${news.map(n => `<form class="draft"><b>${esc(n.title)}</b><small>${esc(SECTIONS[n.section] || n.section)}</small><div class="row"><button class="no-go" type="button" data-del="${esc(n.id)}">حذف</button></div></form>`).join('') || '<p class="empty">لم تنشر شيئاً بعد.</p>'}
 <section id="live" class="yladmin"></section><section id="community"></section><section id="satadmin"></section><section id="hubadmin"></section>`;
   livePanel(app.querySelector('#live'), live);
+  contentPanel(app.querySelector('#content'));
   communityPanel(app.querySelector('#community'), send);
   satPanel(app.querySelector('#satadmin'), send);
   hubPanel(app.querySelector('#hubadmin'), send);
+}
+// آخر ما عُدّل بالمحرر: منشور أو مسودة
+async function contentPanel(box) {
+  box.innerHTML = '<h2>المحرر: آخر التعديلات</h2><p class="empty">جارٍ التحميل…</p>';
+  try {
+    const r = await send({ action: 'a.content', op: 'list' });
+    if (!r.cms) { box.innerHTML = '<h2>المحرر: آخر التعديلات</h2><p class="empty">المحرر يحتاج آخر نسخة من سكريبت Google Sheet: الصقها ثم Deploy ← Manage deployments ← القلم ← New version.</p>'; return; }
+    box.innerHTML = `<h2>المحرر: آخر التعديلات</h2>${r.list.map(x => `<div class="draft"><b>${esc(x.title || x.key)}</b><small>${x.state === 'pub' ? 'منشور' : x.state === 'off' ? 'غير منشور' : 'مسودة'}${x.draft && x.state ? '، وله مسودة' : ''}، <bdi>${new Date(x.date).toLocaleString('ar-MA-u-nu-latn')}</bdi></small><div class="row"><a class="btn" href="editor.html?key=${encodeURIComponent(x.key)}">تعديل</a></div></div>`).join('') || '<p class="empty">لم تعدّل شيئاً بالمحرر بعد.</p>'}`;
+  } catch (e) { box.innerHTML = `<h2>المحرر: آخر التعديلات</h2><p class="empty">${esc(e.message)}</p>`; }
 }
 async function run(button, body, done, at) {
   if (button) button.disabled = true;

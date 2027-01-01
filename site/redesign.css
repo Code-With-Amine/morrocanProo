@@ -257,3 +257,8 @@ h2{font-size:1.4rem}
 .sattable th[scope=row] a>*:first-child:not(bdi){width:34px;height:34px;flex:none}.sattable td bdi{white-space:nowrap;font-variant-numeric:tabular-nums}
 .sattable small{display:block;font-size:.72rem;opacity:.75}.sattable small.pending{color:#8A5A00;opacity:1}.sattable small.confirmed{color:#0B7A43;opacity:1}
 .sattable thead th,.sattable tbody th,.sattable tbody td{color:var(--ink)}
+
+.story blockquote{margin:16px 0;padding:10px 16px;border-inline-start:4px solid #5B21D6;background:#F1EAFF;border-radius:8px}
+.story figure.yt iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;display:block}
+.story p img,.story figure img{max-width:100%}.story h3{font-size:1.08rem;margin:20px 0 4px}
+.cmspage{margin:10px auto 16px}

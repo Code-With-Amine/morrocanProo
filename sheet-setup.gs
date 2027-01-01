@@ -252,8 +252,72 @@ function adminSat_(q) {
   return { ok: true, sat: sat_() };
 }
 
+// ============ محرر المحتوى: مقالات وصفحات، مسودات ونشر ونسخ سابقة ============
+// النص طويل أحياناً، فيوزَّع على عدة خلايا. البادئة | تمنع قراءة أي خلية كمعادلة
+const CMS = ['key', 'state', 'date', 'c1', 'c2', 'c3'];
+const CMS_CHUNK = 45000, CMS_MAX = 130000, KEEP = 12;
+const cmsTab_ = n => tab_(n, CMS);
+function cmsRows_(n) {
+  return cmsTab_(n).getDataRange().getDisplayValues().slice(1).map((r, i) => ({ row: i + 2, key: r[0], state: r[1], date: r[2], json: [r[3], r[4], r[5]].map(c => String(c || '').slice(1)).join('') })).filter(r => r.key);
+}
+const cmsData_ = r => { try { return r ? JSON.parse(r.json) : null; } catch (e) { return null; } };
+function cmsWrite_(n, key, state, date, json, row) {
+  const s = cmsTab_(n), at = row || s.getLastRow() + 1; room_(s, at);
+  s.getRange(at, 1, 1, CMS.length).setNumberFormat('@').setValues([[key, state, date].concat([0, 1, 2].map(i => '|' + json.slice(i * CMS_CHUNK, (i + 1) * CMS_CHUNK)))]);
+}
+function cmsDrop_(n, test) { const s = cmsTab_(n); cmsRows_(n).filter(test).reverse().forEach(r => s.deleteRow(r.row)); }
+// نسخة من الحالة السابقة قبل أي تغيير على المنشور، ونحتفظ بآخر النسخ لكل مقال
+function cmsKeep_(r, date) {
+  if (!r) return;
+  cmsWrite_('History', r.key, r.state, date, r.json);
+  const old = cmsRows_('History').filter(h => h.key === r.key), s = cmsTab_('History');
+  old.slice(0, Math.max(0, old.length - KEEP)).reverse().forEach(h => s.deleteRow(h.row));
+}
+const cmsText_ = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+function cmsCheck_(d) {
+  if (!d || typeof d !== 'object' || !String(d.title || '').trim() && !d.page) throw new Error('العنوان مطلوب');
+  if (/<\s*script|javascript:|\son\w+\s*=/i.test(String(d.html || ''))) throw new Error('النص يحوي شيفرة غير مسموحة');
+  const json = JSON.stringify(d);
+  if (json.length > CMS_MAX) throw new Error('المقال أطول من الحد المسموح. قسّمه إلى مقالين.');
+  return json;
+}
+// ما يراه الزائر: المنشور فقط، دون النصوص الكاملة
+function content_() {
+  return cmsRows_('Content').filter(r => r.state === 'pub').map(r => { const d = cmsData_(r); return d && { key: r.key, at: r.date, title: d.title, cover: d.cover || '', section: d.section || '', cat: d.cat || '', nat: d.nat || '', date: d.date || r.date, hide: d.hide ? 1 : 0, source: d.source || '', excerpt: cmsText_(d.html).slice(0, 320) }; }).filter(Boolean);
+}
+function page_(key) { return cmsData_(cmsRows_('Content').find(r => r.key === key && r.state === 'pub')); }
+function adminContent_(q) {
+  try {
+    const key = String(q.key || ''), now = new Date().toISOString();
+    if (q.op === 'upload') return { ok: true, cms: 1, url: savePhoto_(q.file) };
+    if (q.op === 'list') {
+      const rows = cmsRows_('Content'), by = {};
+      rows.forEach(r => { const d = cmsData_(r) || {}, o = by[r.key] || (by[r.key] = { key: r.key, state: '', draft: false, title: '', date: '' }); if (r.state === 'draft') o.draft = true; else o.state = r.state; if (r.date > o.date) { o.date = r.date; o.title = d.title || ''; } });
+      return { ok: true, cms: 1, list: Object.keys(by).map(k => by[k]).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60) };
+    }
+    if (!/^(a|p):[^\s]{1,120}$/.test(key)) throw new Error('معرف غير صالح');
+    const rows = cmsRows_('Content').filter(r => r.key === key), draft = rows.find(r => r.state === 'draft'), live = rows.find(r => r.state !== 'draft');
+    if (q.op === 'draft') cmsWrite_('Content', key, 'draft', now, cmsCheck_(q.data), draft && draft.row);
+    else if (q.op === 'publish') {
+      const json = cmsCheck_(q.data);
+      cmsKeep_(live, now);
+      cmsWrite_('Content', key, 'pub', now, json, live && live.row);
+      cmsDrop_('Content', r => r.key === key && r.state === 'draft');
+    } else if (q.op === 'unpublish') { if (live) cmsWrite_('Content', key, 'off', now, live.json, live.row); }
+    else if (q.op === 'dropDraft') cmsDrop_('Content', r => r.key === key && r.state === 'draft');
+    else if (q.op === 'remove') { cmsKeep_(live || draft, now); cmsDrop_('Content', r => r.key === key); }
+    else if (q.op === 'version') return { ok: true, cms: 1, data: cmsData_(cmsRows_('History').find(r => r.key === key && r.date === q.date)) };
+    else if (q.op !== 'get') throw new Error('عملية غير معروفة');
+    SpreadsheetApp.flush();
+    const after = cmsRows_('Content').filter(r => r.key === key), d = after.find(r => r.state === 'draft'), l = after.find(r => r.state !== 'draft');
+    return { ok: true, cms: 1, pub: cmsData_(l), state: l ? l.state : '', draft: cmsData_(d), history: cmsRows_('History').filter(r => r.key === key).reverse().map(r => ({ date: r.date, title: (cmsData_(r) || {}).title || '' })) };
+  } catch (err) { return { ok: false, cms: 1, error: err.message }; }
+}
+
 function doGet(e) {
   const p = e.parameter;
+  if (p.q === 'content') return json_({ content: content_() });
+  if (p.q === 'page') return json_({ page: page_(String(p.key || '')) });
   if (p.q === 'sat') return json_({ sat: sat_() });
   if (p.q === 'hub') return json_({ hub: hub_() });
   if (String(p.q).indexOf('c.') === 0 && READ[p.q.slice(2)]) return json_(READ[p.q.slice(2)](p));
@@ -321,6 +385,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const news = tab_('News', NEWS);
+    if (q.action === 'a.content') return json_(adminContent_(q));
     if (q.action === 'a.sat') return json_(adminSat_(q));
     if (q.action === 'a.hub') return json_(adminHub_(q));
     if (String(q.action).indexOf('a.') === 0) { try { return json_(adminCommunity_(q)); } catch (err) { return json_({ ok: false, error: err.message }); } }

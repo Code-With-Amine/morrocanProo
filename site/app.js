@@ -8,6 +8,7 @@ import { playYt, clip, videos } from './video.js';
 import { scene, sceneCredit } from './scenes.js';
 import { SCENES } from './scenes-list.js';
 import { setup, livePage, watchPage, refreshWatch, watchTitle, watchLink, wire } from './live-page.js';
+import { cmsLoad, cmsApply, cmsBody, cmsEntry } from './cms.js';
 import { matchTabs, mpClick, wireMatch, rightsLine } from './match-page.js';
 import { wireHub, hubPage, sourcedValues } from './hub-page.js';
 import { wireSat, satPage, satLink } from './sat-page.js';
@@ -81,6 +82,8 @@ async function pull(cached) {
     for (const r of own.values) if (+r.value > 0) hand[r.player] = +r.value;
     if (n) n.list = [...n.list, ...(own.fans || []).map(f => ({ ...ownItem({ ...f, section: 'wfans', source: f.name }), id: `fan-${f.id}`, kind: f.category }))].sort((a, b) => b.date.localeCompare(a.date));
   }
+  if (n) n.list = cmsApply(n.list);
+  cmsLoad(S.vote, () => pull(true).then(() => { if (!main.contains(document.activeElement)) render(); }));
   const hand2 = await read('talents-hand.json');
   Object.assign(TEAMS, await read('teams-ar.json'));
   Object.assign(CLUBS_AR, await read('teams-arab.json'));
@@ -457,14 +460,15 @@ ${list.length < 5 && stars.length ? `<h2>أبرز المحترفين ${esc(NAT[w
   credits: () => `<div class="page"><h1>المصادر</h1><p>النتائج والترتيب: ESPN وكووورة. الهدافون: كووورة والموقعان الرسميان لدوري نجوم قطر ورابطة المحترفين الإماراتية. قوائم المنتخبات ومحترفوها: ويكيبيديا (CC BY-SA) ومجموعة بيانات Transfermarkt المفتوحة. ترتيب الدوريات العربية: المواقع الرسمية، أو محسوب من نتائج TheSportsDB، أو ويكيبيديا (CC BY-SA). مباريات الدوريات العربية: TheSportsDB. أخبار الصحافة: العنوان ومقتطف قصير مع ذكر المصدر. شعارات الدوريات: TheSportsDB.</p><p>صور اللاعبين من Wikimedia Commons برخص حرة. الصور معروضة مقصوصة.</p></div><h2>صور الواجهة</h2><ul class="cred">${HERO.filter(h => h[0]).map(([, n, f, by, lic]) => `<li>${n}: ${esc(by)}، ${lic}</li>`).join('')}</ul><h2>الصور التعبيرية</h2><ul class="cred">${Object.values(SCENES).flat().map(x => `<li><a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(x[1].replace(/ /g, '_'))}" target="_blank" rel="noopener"><bdi>${esc(x[1])}</bdi></a> ${esc(x[2])}، ${esc(x[3])}</li>`).join('')}</ul><h2>صور اللاعبين والأخبار</h2><ul class="cred">${[...new Set([...S.players.map(p => p.photo), ...S.all.map(n => n.pic?.f)].filter(Boolean))].map(f => `<li><a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f.replace(/ /g, '_'))}" target="_blank" rel="noopener"><bdi>${esc(f)}</bdi></a></li>`).join('')}</ul>`,
   story(id) {
     const n = S.all.find(n => String(n.id) === id); if (!n) return none('هذا الخبر غير موجود. <a class="link" href="#/">العودة إلى الرئيسية</a>');
+    const cms = n.cms ? cmsBody(S.vote, n.cms, () => { if (location.hash.startsWith('#/story')) render(); }) : null;
     const r = related(n, S.all), more = (title, l) => l.length ? `<section class="block"><div class="head"><h2>${title}</h2></div><div class="grid">${l.map(x => ncard(x)).join('')}</div></section>` : '';
     // من في الصورة وسنتها ومصورها، ورابط الرخصة كما تشترط رخص المشاع الإبداعي
     const credit = p => `<figcaption>${[p.who && `<bdi>${esc(p.who)}</bdi>${p.y ? `، ${p.y}` : ''}`, p.place && 'صورة للملعب من الأرشيف', kindName(p.k), p.by && `تصوير <bdi>${esc(p.by)}</bdi>`].filter(Boolean).map(t => `${t}. `).join('')}<a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.f.replace(/ /g, '_'))}" target="_blank" rel="noopener">${p.lic ? `ويكيميديا كومنز، رخصة <bdi>${esc(p.lic)}</bdi>` : 'ويكيميديا كومنز (المؤلف والرخصة)'}</a>${p.q ? ` <a class="link" href="#/photos/${p.q}">صور أخرى له</a>` : ''}</figcaption>`;
     return `<article class="story"><span class="tag">${tag(n)}</span>${stamp(n)}<h1>${esc(n.title)}</h1><div class="by"><time datetime="${esc(n.date)}">${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</time>${n.sources?.length ? `<span>المصدر: ${esc(n.sources[0].name)}</span>` : ''}${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
 ${shareBar(n)}${storyLike(n.id)}
-${/^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="${esc(n.title)}" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img class="pic" ${mine(n)} src="${esc(file(n.pic.f, 960))}" alt="${esc(n.pic.who || n.title)}" referrerpolicy="no-referrer">${credit(n.pic)}</figure>` : `<figure><img class="pic" src="${esc(scene(n, 960))}" alt=""><figcaption>${sceneCredit(n)}</figcaption></figure>`}
-${paragraphs(n.text)}${n.also ? `<p>وأورد ${esc(n.also.src)}: ${esc(n.also.text)}</p>` : ''}
-${n.ctx?.length ? `<section class="ctx"><h2>خلفية الخبر وأرقامه</h2>${n.ctx.map(p => `<p>${esc(p)}</p>`).join('')}<p class="note">أرقام يوم ${D.format(new Date(n.ctxAt || n.date))}، من بيانات الموقع (ESPN وكووورة ومواقع الروابط الرسمية وويكيبيديا).</p></section>` : ''}
+${cms?.noCover ? '' : cms?.cover ? `<figure><img src="${url(cms.cover)}" alt="${esc(cms.caption || n.title)}" referrerpolicy="no-referrer">${cms.caption || cms.credit ? `<figcaption>${esc([cms.caption, cms.credit].filter(Boolean).join('. '))}</figcaption>` : ''}</figure>` : /^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="${esc(n.title)}" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img class="pic" ${mine(n)} src="${esc(file(n.pic.f, 960))}" alt="${esc(n.pic.who || n.title)}" referrerpolicy="no-referrer">${credit(n.pic)}</figure>` : `<figure><img class="pic" src="${esc(scene(n, 960))}" alt=""><figcaption>${sceneCredit(n)}</figcaption></figure>`}
+${cms ? `${cms.body}${/^https:\/\//.test(cms.sourceUrl || '') ? `<p class="note"><a class="link" href="${esc(cms.sourceUrl)}" target="_blank" rel="noopener nofollow">رابط المصدر الأصلي</a></p>` : ''}` : paragraphs(n.text)}${n.also ? `<p>وأورد ${esc(n.also.src)}: ${esc(n.also.text)}</p>` : ''}
+${!n.cms && n.ctx?.length ? `<section class="ctx"><h2>خلفية الخبر وأرقامه</h2>${n.ctx.map(p => `<p>${esc(p)}</p>`).join('')}<p class="note">أرقام يوم ${D.format(new Date(n.ctxAt || n.date))}، من بيانات الموقع (ESPN وكووورة ومواقع الروابط الرسمية وويكيبيديا).</p></section>` : ''}
 <div class="ad-slot" data-ad="story-end" hidden></div>
 ${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}</li>`).join('')}</ul>` : ''}</article>
 ${more(r.name ? `المزيد عن ${esc(r.name)}` : '', r.same)}${more('أخبار ذات صلة', r.near)}${commentsBox(`story:${n.id}`)}`;
@@ -812,10 +816,17 @@ $('header nav').addEventListener('click', e => { if (e.target.closest('a')) menu
 addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 // أزرار المدير: تظهر فقط على الجهاز الذي سجّل منه الدخول، والنشر يطلب كلمة المرور دائماً
 const ADD = { '': 'ma', news: 'ma', arab: 'arab', world: 'world', leagues: 'league', league: 'league', talents: 'talent', fans: 'fans', learn: 'learn', fun: 'fun', tactics: 'tactics', skills: 'skills', passion: 'fans', story: 'ma' };
+// نص يكتبه المدير في أي صفحة، ويظهر أعلاها
+function pageBlock(page, arg) {
+  const key = `p:${page || 'home'}${arg && page !== 'story' ? `/${arg}` : ''}`;
+  if (page === 'story' || !cmsEntry(key)) return;
+  const d = cmsBody(S.vote, key, () => render());
+  if (d && !d.hide) main.querySelector('.crumbs, .page, article, *')?.insertAdjacentHTML('afterend', `<section class="story cmspage">${d.title ? `<h2>${esc(d.title)}</h2>` : ''}${d.body}</section>`);
+}
 function adminBar(page, arg) {
   let on = false; try { on = localStorage.getItem('adminMode') === '1'; } catch { /* التخزين مغلق */ }
   if (!on) return;
-  const links = [page in ADD && `<a class="btn" href="admin.html#add=${ADD[page]}">➕ أضف هنا</a>`, page === 'story' && `<a class="btn ghost" href="admin.html#fix=${encodeURIComponent(arg)}">✏️ صحّح أو أخفِ هذا الخبر</a>`].filter(Boolean);
+  const links = [page in ADD && `<a class="btn" href="admin.html#add=${ADD[page]}">➕ أضف هنا</a>`, page === 'story' && `<a class="btn" href="editor.html?key=${encodeURIComponent(`a:${arg}`)}">✏️ تعديل المقال</a>`, page !== 'story' && `<a class="btn ghost" href="editor.html?key=${encodeURIComponent(`p:${page || 'home'}${arg ? `/${arg}` : ''}`)}">✏️ تعديل نص الصفحة</a>`].filter(Boolean);
   if (links.length) main.querySelector('.crumbs, .page, article, *')?.insertAdjacentHTML('afterend', `<p class="adminbar">${links.join(' ')}</p>`);
 }
 // لعبة ركلات الترجيح: ملفاتها لا تُطلب إلا عند فتح صفحتها
@@ -837,6 +848,7 @@ function render(keep) {
   document.title = open || seen ? `${seen || open.title} | المحترفون العرب` : `${page ? `${TITLES[page] || page} | ` : ''}المحترفون العرب | yallahpro`;
   document.querySelector('meta[name=description]')?.setAttribute('content', open ? String(open.text).replace(/\s+/g, ' ').slice(0, 155) : 'أخبار ومباريات المحترفين العرب في دوريات العالم، الانتقالات والقنوات الناقلة.');
   mount(S.vote);
+  pageBlock(page, arg);
   adminBar(page, arg);
   cinema(main);
   if (page === 'fun' && /^shootout/.test(arg || '')) shootout(arg.split('~')[1]);
