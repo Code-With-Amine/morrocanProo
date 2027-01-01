@@ -11,8 +11,8 @@ let base = null, edits = { channels: [], feeds: [] }, loading = false, built = n
 function load() {
   if (base || loading) return;
   loading = true;
-  fetch('sat.json', { cache: 'no-cache' }).then(r => r.json()).then(j => {
-    base = j; H.redraw();
+  Promise.all([fetch('sat.json', { cache: 'no-cache' }).then(r => r.json()), fetch('data/sat-feeds.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]).then(([j, auto]) => {
+    base = { ...j, extra: auto.channels || [], feeds: [...j.feeds, ...auto.feeds || []] }; H.redraw();
     const url = H.vote(); if (!url) return;
     fetch(`${url}?q=sat`).then(r => r.json()).then(r => { if (r.sat) { edits = r.sat; built = null; H.redraw(); } }).catch(() => {});
   }).catch(() => { loading = false; });
@@ -46,13 +46,15 @@ const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare
 function home() {
   const all = dir().list, last = lastCheck(all);
   return `${head('', undefined, 'ابحث عن قناة رياضية لتعرف أين تلتقطها وما تبثه من مباريات.')}
-<p class="satstamp">${last ? `آخر تحقق من الترددات: <bdi>${esc(last)}</bdi>` : 'لم يُعتمد أي تردد بعد: لا ننشر تردداً قبل مطابقته في مصدرين.'}</p>
+<p class="satstamp">${last ? `آخر قراءة للترددات: <bdi>${esc(last)}</bdi>. المأخوذة من مصدر واحد مكتوب عليها «بانتظار التحقق».` : 'لا ترددات متاحة الآن.'}</p>
 <div class="satfilters"><label class="wide">اسم القناة<input type="search" data-satf="q" value="${esc(F.q)}" placeholder="beIN، الرياضية، Sky…"></label>
 ${select('country', 'الدولة', uniq(all.map(c => c.country)))}${select('sat', 'القمر', base.satellites.map(s => [s.id, `${s.name} ${s.pos}`]))}${select('league', 'البطولة', uniq(all.flatMap(c => c.leagues)))}${select('enc', 'التشفير', [['fta', 'مفتوحة'], ['encrypted', 'مشفرة']])}${select('quality', 'الجودة', QUALITY.map(q => [q, q]))}</div>
 <div id="satlist">${listHtml()}</div>`;
 }
 
 // ---------- صفحة القناة ----------
+// قنوات أخرى من المجموعة نفسها لها ترددات موثقة
+const family = c => c.group ? dir().list.filter(x => x.group === c.group && x.id !== c.id && live(x).length).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })) : [];
 const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
 const ltr = v => v ? `<bdi dir="ltr">${esc(v)}</bdi>` : '';
 function feed(f) {
@@ -60,7 +62,7 @@ function feed(f) {
   return `<article class="feed ${f.state}"><h3>${esc(s.name)} <small>${esc(s.pos)}</small></h3>
 <p class="freq"><bdi dir="ltr">${esc(f.freq)} ${esc(f.pol)} ${esc(f.sr)}</bdi><button class="pill" data-sat="copy" data-v="${esc(`${f.freq} ${f.pol} ${f.sr}`)}">نسخ</button></p>
 <dl class="satfacts">${row('التردد (MHz)', ltr(f.freq))}${row('الاستقطاب', f.pol === 'H' ? 'أفقي H' : f.pol === 'V' ? 'عمودي V' : ltr(f.pol))}${row('معدل الترميز', ltr(f.sr))}${row('تصحيح الخطأ FEC', ltr(f.fec))}${row('النظام', ltr(f.system))}${row('التضمين', ltr(f.mod))}${row('التشفير', f.enc ? esc(ENC[f.enc] || f.enc) : '')}${row('نظام التشفير', ltr(f.cas))}${row('الجودة', ltr(f.quality))}${row('الحزمة والتغطية', esc(f.beam))}${row('حجم الطبق', esc(f.dish))}</dl>
-${f.note ? `<p>${esc(f.note)}</p>` : ''}<p class="fstate"><b>${STATE_AR[f.state]}</b>${f.checked ? `، آخر تحقق <bdi>${esc(f.checked)}</bdi>` : ''}${(f.sources || []).length ? `. المصادر: ${f.sources.filter(u => /^https:\/\//.test(u)).map((u, i) => `<a class="link" href="${esc(u)}" target="_blank" rel="noopener nofollow">${i + 1}</a>`).join(' ')}` : ''}</p></article>`;
+${f.note ? `<p>${esc(f.note)}</p>` : ''}<p class="fstate"><b>${STATE_AR[f.state]}</b>${f.checked ? `، آخر قراءة <bdi>${esc(f.checked)}</bdi>` : ''}${(f.sources || []).length ? `. المصادر: ${f.sources.filter(u => /^https:\/\//.test(u)).map((u, i) => `<a class="link" href="${esc(u)}" target="_blank" rel="noopener nofollow">${i + 1}</a>`).join(' ')}` : ''}</p></article>`;
 }
 function channel(id) {
   const c = dir().find(id);
@@ -70,7 +72,8 @@ function channel(id) {
   return `<div class="page"><h1 class="cbar">${logo(c)}<bdi>${esc(c.name)}</bdi></h1></div>${tabs('-')}
 <dl class="satfacts">${row('الدولة', esc(c.country))}${row('الجهة المالكة', esc(c.owner))}${row('المحتوى', esc(c.content))}${row('البث', c.enc ? ENC[c.enc] : '')}${row('نظام التشفير', esc(c.cas))}${row('الجودة', esc(qualities(c).join('، ')))}${row('اللغة', esc(c.lang))}${row('الموقع الرسمي', /^https:\/\//.test(c.web || '') ? `<a class="link" href="${esc(c.web)}" target="_blank" rel="noopener">${esc(new URL(c.web).hostname.replace('www.', ''))}</a>` : '')}</dl>
 ${c.leagues.length ? `<p class="cbar">${c.leagues.slice(0, 14).map(l => `<span class="chip">${esc(l)}</span>`).join('')}</p>` : ''}
-<h2>الترددات</h2>${act.length ? `<div class="pgrid">${act.map(feed).join('')}</div>` : c.type === 'stream' ? '<p class="empty">هذه خدمة بث عبر الإنترنت، وليس لها تردد على الأقمار.</p>' : '<p class="empty">لم نوثق تردداً لهذه القناة بعد. لا ننشر رقماً قبل مطابقته في مصدرين.</p>'}
+<h2>الترددات</h2>${act.length ? `<div class="pgrid">${act.map(feed).join('')}</div>` : c.type === 'stream' ? '<p class="empty">هذه خدمة بث عبر الإنترنت، وليس لها تردد على الأقمار.</p>' : '<p class="empty">لا تردد موثقاً لهذه القناة بعد.</p>'}
+${family(c).length ? `<h2>قنوات من المجموعة نفسها</h2><ul class="satgrid">${family(c).map(card).join('')}</ul>` : ''}
 ${old.length ? `<details class="suggest"><summary>ترددات متوقفة (${old.length})</summary><div class="pgrid">${old.map(feed).join('')}</div></details>` : ''}
 ${act.length ? `<h2>طريقة الالتقاط</h2><ol class="steps"><li>وجّه الطبق إلى ${esc([...new Set(act.map(f => `${satOf(f.sat).name} (${satOf(f.sat).pos})`))].join(' أو '))}.</li><li>في الجهاز افتح «البحث اليدوي» أو «إضافة تردد».</li><li>أدخل التردد والاستقطاب ومعدل الترميز كما في البطاقة أعلاه، ثم ابدأ البحث.</li><li>${c.enc === 'encrypted' ? 'القناة مشفرة: تحتاج اشتراكاً رسمياً وبطاقة أو جهازاً من مالكها.' : 'إذا ظهرت القناة دون صورة فقد تكون مشفرة على هذا التردد.'}</li></ol>` : ''}
 <p><a class="link" href="#/sat/guide">دليل ضبط الطبق والجهاز خطوة بخطوة</a></p>

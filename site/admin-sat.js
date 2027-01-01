@@ -11,6 +11,9 @@ const input = (def, v, sats) => {
 };
 export async function satPanel(el, send) {
   const base = await fetch('sat.json', { cache: 'no-cache' }).then(r => r.json());
+  const auto = await fetch('data/sat-feeds.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  base.channels.push(...(auto.channels || []).filter(c => !base.channels.some(x => x.id === c.id)));
+  base.feeds.push(...auto.feeds || []);
   let edits, editing = { channel: {}, feed: {} };
   const draw = msg => {
     const chans = new Map(base.channels.map(c => [c.id, c])); for (const c of edits.channels) chans.set(c.id, { ...chans.get(c.id), ...c });
