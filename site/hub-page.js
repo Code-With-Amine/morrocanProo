@@ -16,6 +16,21 @@ function load() {
 }
 const index = () => cache ||= { p: new Map(data.players.map(p => [p.id, p])), c: new Map(data.clubs.map(c => [c.id, c])), m: money(rows), ar: H.names() };
 
+// أحدث قيمة مسجلة بمصدرها لكل لاعب، بالاسم: تستعملها بورصة المحترفين العرب
+const plain = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim();
+let named = null;
+export function sourcedValues() {
+  const url = H.vote();
+  if (named === null && url) {
+    named = new Map();
+    fetch(`${url}?q=hub`).then(r => r.json()).then(r => {
+      for (const x of (r.hub || []).filter(x => x.kind === 'value' && /^https:\/\//.test(x.source)).sort((a, b) => a.date.localeCompare(b.date))) named.set(plain(x.name), x);
+      if (named.size) H.redraw();
+    }).catch(() => {});
+  }
+  return { get: name => named?.get(plain(name)) };
+}
+
 // أسماء الدول بالعربية من المتصفح نفسه
 let iso = null;
 const nat = en => {

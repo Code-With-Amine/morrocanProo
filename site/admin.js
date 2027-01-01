@@ -68,7 +68,7 @@ ${review(pending, approved, comments)}
 <form class="draft scorer"><h2>تحديث هدافي دوري</h2><label>الدوري<select name="league">${options(Object.fromEntries(ARABL.map(l => [l[0], l[1]])), 'ma')}</select></label>
 <label>اسم اللاعب كما يظهر في اللائحة<input type="text" name="name" required maxlength="60"></label><label>الفريق<input type="text" name="team" maxlength="60"></label>
 <label>عدد الأهداف (0 للحذف)<input type="number" name="goals" required min="0" max="99"></label><div class="row"><button class="go">حفظ</button></div></form>
-<form class="draft value"><h2>تحديث قيمة لاعب في البورصة</h2><label>اسم اللاعب بالإنجليزية كما في Transfermarkt<input type="text" name="player" required dir="ltr"></label>
+<form class="draft value"><h2>تحديث قيمة لاعب في البورصة</h2><p class="note">الرقم المحفوظ هنا يظهر موسوماً «رقم يدوي» بلا مصدر. الأفضل تسجيله بمصدره من <a class="link" href="#hubadmin">القيم والصفقات</a>.</p><label>اسم اللاعب بالإنجليزية كما في Transfermarkt<input type="text" name="player" required dir="ltr"></label>
 <label>القيمة باليورو<input type="number" name="value" required min="1000" step="1000" dir="ltr"></label><div class="row"><button class="go">حفظ</button></div></form>
 <h2>رسائل الزوار (${messages.length})</h2>${messages.map(m => `<div class="draft"><b>${esc(m.name)}</b><small>${esc(m.reply)}</small><p>${esc(m.message)}</p></div>`).join('') || '<p class="empty">لا توجد رسائل.</p>'}
 <h2>منشوراتي (${news.length})</h2>${news.map(n => `<form class="draft"><b>${esc(n.title)}</b><small>${esc(SECTIONS[n.section] || n.section)}</small><div class="row"><button class="no-go" type="button" data-del="${esc(n.id)}">حذف</button></div></form>`).join('') || '<p class="empty">لم تنشر شيئاً بعد.</p>'}

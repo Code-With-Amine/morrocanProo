@@ -9,7 +9,7 @@ import { scene, sceneCredit } from './scenes.js';
 import { SCENES } from './scenes-list.js';
 import { setup, livePage, watchPage, refreshWatch, watchTitle, watchLink, wire } from './live-page.js';
 import { matchTabs, mpClick, wireMatch, rightsLine } from './match-page.js';
-import { wireHub, hubPage } from './hub-page.js';
+import { wireHub, hubPage, sourcedValues } from './hub-page.js';
 import { wireSat, satPage, satLink } from './sat-page.js';
 import { wireCommunity, accountPage, communityPage, predictionsPage, memberPage, storyLike } from './community-pages.js';
 import { photosPage, strip as photoStrip, kindName } from './photos-page.js';
@@ -96,7 +96,7 @@ async function pull(cached) {
   if (m) { S.tvAll = m.events; S.matches = S.tvAll.filter(x => x.players.length || x.national || /^tsdb\.(ma|eg)$/.test(x.slug)); S.updated = m.updated; }
   const squads = await read('data/squads.json');
   if (tl) S.talents = mergeTalents(squads.players || [], tl.players, hand2.players || []);
-  if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; for (const k of ['passion', 'learn', 'fun']) S[k] = n.list.filter(a => a.section === k); S.wfans = n.list.filter(a => a.section === 'wfans'); S.talentPosts = [...n.list.filter(a => a.section === 'talent').map(a => ({ name: a.title, cc: a.nat || 'ma', age: a.age, club: a.club })), ...(own?.talents || []).map(t => ({ name: t.player, cc: t.cc, age: +t.age, club: t.club, pos: t.pos }))]; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => hand[p.name] && hand[p.name] !== p.value ? { ...p, value: hand[p.name], prev: p.value } : p).sort((a, b) => b.value - a.value) };
+  if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; for (const k of ['passion', 'learn', 'fun']) S[k] = n.list.filter(a => a.section === k); S.wfans = n.list.filter(a => a.section === 'wfans'); S.talentPosts = [...n.list.filter(a => a.section === 'talent').map(a => ({ name: a.title, cc: a.nat || 'ma', age: a.age, club: a.club })), ...(own?.talents || []).map(t => ({ name: t.player, cc: t.cc, age: +t.age, club: t.club, pos: t.pos }))]; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => handValue(p, hand[p.name])).sort((a, b) => b.value - a.value) };
 }
 
 // ---------- المباشر: يُسأل ESPN من المتصفح كل 30 ثانية ----------
@@ -517,12 +517,15 @@ ${more(r.name ? `المزيد عن ${esc(r.name)}` : '', r.same)}${more('أخب�
     if (!arg) return `<div class="page"><h1>📈 بورصة اللاعبين</h1><p>اختر الدولة.</p></div><div class="flaggrid">${NATS.filter(([c]) => (S.market?.players || []).some(p => (p.cc || 'ma') === c)).map(([c, l]) => `<a href="#/market/${c}">${flag(c)}<span>${l}</span></a>`).join('')}</div>`;
     const m = S.market, [tab, pick] = String(arg || '').split('~');
     const money = v => v >= 1e6 ? `${+(v / 1e6).toFixed(1)} م €` : `${Math.round(v / 1e3)} ألف €`;
-    const all = (m?.players || []).map(p => ({ cc: 'ma', ...p }));
+    const newer = sourcedValues();
+    // قيمة أحدث مسجلة بمصدرها تحل محل تقدير المجموعة
+    const all = (m?.players || []).map(p => { const x = newer.get(p.name); return x && x.date > (p.date || '') ? { cc: 'ma', ...p, prev: p.value, value: x.amount, date: x.date, source: x.source } : { cc: 'ma', ...p }; }).sort((a, b) => b.value - a.value);
+    const month = d => /^\d{4}-\d\d/.test(d || '') ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : 'بلا تاريخ';
     const nats = NATS.map(n => n[0]).filter(c => all.some(p => p.cc === c));
     const cc = NAT[pick] ? pick : NAT[tab] ? tab : 'ma';
     const list = all.filter(p => p.cc === cc);
-    const row = (p, i) => { const known = S.players.find(x => norm(x.name) === norm(p.name)), d = p.prev ? p.value - p.prev : 0; return `<li><span class="n">${i + 1}</span>${face({ name: p.name, ar: known?.ar || p.ar, photo: known?.photo || p.photo })}<span class="who"><b><bdi>${esc(known?.ar || p.ar || p.name)}</bdi></b><small><bdi>${esc(teamAr(p.team))}</bdi></small></span><span class="end"><strong>${money(p.value)}</strong>${d > 0 ? `<i class="up">▲ ${money(d)}</i>` : d < 0 ? `<i class="down">▼ ${money(-d)}</i>` : '<i>=</i>'}</span></li>`; };
-    return `<div class="page"><h1>${flag(cc)} بورصة اللاعبين ${esc(NAT[cc].many).replace(/ون$/, 'ين')}</h1></div>${list.length ? paged(list, 25, (part, from) => `<ol class="rows">${part.map((p, i) => row(p, from + i)).join('')}</ol>`) : none('لا توجد قيم سوقية مجمعة لهذه الجنسية بعد.')}`;
+    const row = (p, i) => { const known = S.players.find(x => norm(x.name) === norm(p.name)), d = p.prev ? p.value - p.prev : 0; return `<li><span class="n">${i + 1}</span>${face({ name: p.name, ar: known?.ar || p.ar, photo: known?.photo || p.photo })}<span class="who"><b><bdi>${esc(known?.ar || p.ar || p.name)}</bdi></b><small><bdi>${esc(teamAr(p.team))}</bdi></small><small>${p.manual ? 'رقم يدوي' : 'تقدير'} <bdi dir="ltr">${month(p.date)}</bdi>${p.source ? `، <a class="link" href="${esc(p.source)}" target="_blank" rel="noopener nofollow">المصدر</a>` : ''}</small></span><span class="end"><strong>${money(p.value)}</strong>${d > 0 ? `<i class="up">▲ ${money(d)}</i>` : d < 0 ? `<i class="down">▼ ${money(-d)}</i>` : '<i>=</i>'}</span></li>`; };
+    return `<div class="page"><h1>${flag(cc)} بورصة اللاعبين ${esc(NAT[cc].many).replace(/ون$/, 'ين')}</h1></div><p class="satstamp">القيم تقديرات Transfermarkt وليست أسعار انتقال. أغلبها من مجموعة transfermarkt-datasets المفتوحة التي توقفت عند <bdi dir="ltr">${month(m?.latest)}</bdi>، فقد تكون القيمة الحالية مختلفة. ما له رابط «المصدر» منقول عن تقرير منشور أحدث.</p>${list.length ? paged(list, 25, (part, from) => `<ol class="rows">${part.map((p, i) => row(p, from + i)).join('')}</ol>`) : none('لا توجد قيم سوقية مجمعة لهذه الجنسية بعد.')}`;
   },
   fifa(tab) {
     const scopes = [['all', 'العالم'], ['arab', 'المنتخبات العربية'], ['caf', 'أفريقيا'], ['afc', 'آسيا'], ['uefa', 'أوروبا'], ['conmebol', 'أمريكا الجنوبية'], ['concacaf', 'أمريكا الشمالية'], ['ofc', 'أوقيانوسيا']];
@@ -566,6 +569,12 @@ ${rising(cc).length ? `<h2>محترفون حتى 21 سنة</h2><ul class="squad"
   lnews: () => `<div class="page"><h1>أخبار الدوريات والمنتخبات</h1></div>${tiles([['#/world', '🌐', 'أخبار الكرة العالمية'], ['#/arab', '🕌', 'أخبار الكرة العربية']])}`,
 };
 // قوائم البطولة (النادي والمركز) مع إحصائيات ESPN لنفس اللاعب
+// رقم values.json لا يُعرض إلا بمصدر. ورقم لوحة الإدارة القديمة يُعرض موسوماً بأنه يدوي
+function handValue(p, h) {
+  if (typeof h === 'number') return h > 0 ? { ...p, value: h, prev: h === p.value ? p.prev : p.value, date: '', source: '', manual: true } : p;
+  if (!h?.source || !(h.value > 0)) return p;
+  return { ...p, value: h.value, prev: h.value === p.value ? p.prev : p.value, date: h.date, source: h.source };
+}
 function mergeTalents(squads, stats, hand) {
   const key = p => `${p.cc}|${norm(p.name).split(' ').sort().join(' ')}`, by = new Map(squads.map(p => [key(p), { ...p }]));
   for (const p of stats) { const m = by.get(key(p)); if (m) Object.assign(m, { apps: p.apps, goals: p.goals, assists: p.assists }); else by.set(key(p), p); }
@@ -834,7 +843,7 @@ function render(keep) {
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG') return;
   if (i.closest('.slot')) { const used = [...document.querySelectorAll('.slot img')].map(x => x.getAttribute('src')), h = HERO.find(h => h[0] && !used.includes(`img/${h[0]}.webp`)); if (h) { i.dataset.i = HERO.indexOf(h); i.alt = h[1]; i.src = `img/${h[0]}.webp`; } else i.closest('.slot').remove(); } else if (i.matches('.pic, .slide.news > img') && (i.dataset.f || 0) < 2) { const n = +(i.dataset.f || 0); const a = !n && i.dataset.a && S.all.find(x => String(x.id) === i.dataset.a); i.dataset.f = n + 1; i.src = a ? scene(a) : 'img/pitch.svg'; const cap = a && i.parentNode.querySelector('figcaption'); if (cap) cap.innerHTML = sceneCredit(a); } else if (i.dataset.l != null) { const x = document.createElement('span'); x.className = i.className + ' no'; x.textContent = i.dataset.l; x.setAttribute('aria-hidden', 'true'); i.replaceWith(x); } else if (i.closest('.tile')) i.remove(); else i.style.visibility = 'hidden'; }, true);
 wireCommunity({ teamAr, redraw: () => { if (/^#\/(community|predictions|account|member|story)/.test(location.hash)) render(); } });
-wireHub({ teamAr, vote: () => S.vote, names: () => Object.fromEntries([...S.players, ...S.arabs || []].filter(p => p.ar).map(p => [p.name, p.ar])), redraw: () => { if (/^#\/data/.test(location.hash)) render(); } });
+wireHub({ teamAr, vote: () => S.vote, names: () => Object.fromEntries([...S.players, ...S.arabs || []].filter(p => p.ar).map(p => [p.name, p.ar])), redraw: () => { if (/^#\/(data|market\/)/.test(location.hash)) render(); } });
 wireSat({ logo: logoOf, matches: () => S.tvAll, vote: () => S.vote, redraw: () => { if (/^#\/sat/.test(location.hash)) render(); },
   line: m => `<b><bdi>${esc(teamName(m, m.home))}</bdi> - <bdi>${esc(teamName(m, m.away))}</bdi></b><small>${D.format(new Date(m.date))}، ${T.format(new Date(m.date))} · ${esc(m.league)}</small>` });
 wireMatch({ S, crest, teamName, people, tv, face, flag, natOf, byId });
