@@ -419,7 +419,7 @@ await save('arab.json', mergeTables(await load('arab.json', {}), rounds, { now, 
 if (stale('officialRun', 1)) { await save('arab.json', await official(await load('arab.json', {}), { now, problems })); meta.officialRun = now.toISOString(); }
 {
   const arab = await load('arab.json', {}), games = await load('arabgames.json', {});
-  await kooora({ arab, games, matches, meta, now, problems, nameOf: (k, n) => CLUBS[k]?.[n] || n });
+  await kooora({ arab, games, matches, old: oldEvents, meta, now, problems, nameOf: (k, n) => CLUBS[k]?.[n] || n });
   // أسماء الهدافين بالعربية
   const people = Object.values(arab).flatMap(x => [...x.scorers || [], ...x.assists || []]); await arabicNames(people.map(p => p.name)); for (const p of people) p.name = ar(p.name);
   await save('arab.json', arab); await save('arabgames.json', games);

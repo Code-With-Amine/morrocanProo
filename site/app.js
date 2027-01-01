@@ -93,7 +93,7 @@ async function pull(cached) {
   S.deals = { done: [], rumours: [], ...await read('transfers-hand.json') };
   if (!S.map) S.map = await fetch('map.json').then(r => r.json()).catch(() => null);
   const st = await read('data/stats.json'); if (!Array.isArray(st)) S.mstats = st;
-  if (m) { S.tvAll = m.events; S.matches = S.tvAll.filter(x => x.players.length || x.national || /^tsdb\.(ma|eg)$/.test(x.slug)); S.updated = m.updated; }
+  if (m) { S.tvAll = m.events; S.matches = S.tvAll.filter(x => x.players.length || x.national || /^(tsdb|ko)\.(ma|eg)$/.test(x.slug)); S.updated = m.updated; }
   const squads = await read('data/squads.json');
   if (tl) S.talents = mergeTalents(squads.players || [], tl.players, hand2.players || []);
   if (p) S.players = p.players; if (n) { S.pros = n.list.filter(a => a.section === 'pros'); S.ma = n.list.filter(a => a.section === 'ma'); S.arab = n.list.filter(a => a.section === 'arab' || (a.section === 'league' && ARABL.some(l => l[0] === a.league))); S.world = n.list.filter(a => a.section === 'world'); S.moment = n.list.filter(a => a.section === 'moment'); S.fans = n.list.filter(a => a.section === 'fans'); for (const k of ['league', 'reports', 'tactics']) S[k] = n.list.filter(a => a.section === k); S.all = n.list; for (const k of ['passion', 'learn', 'fun']) S[k] = n.list.filter(a => a.section === k); S.wfans = n.list.filter(a => a.section === 'wfans'); S.talentPosts = [...n.list.filter(a => a.section === 'talent').map(a => ({ name: a.title, cc: a.nat || 'ma', age: a.age, club: a.club })), ...(own?.talents || []).map(t => ({ name: t.player, cc: t.cc, age: +t.age, club: t.club, pos: t.pos }))]; } if (c) S.countries = c; if (ch) S.channels = ch; if (lg) S.logos = lg; if (ar) S.arabData = ar; if (mk) S.market = { ...mk, players: mk.players.map(p => handValue(p, hand[p.name])).sort((a, b) => b.value - a.value) };
@@ -150,7 +150,7 @@ async function lineups() {
 const league = (slug, name) => `<span class="lgn">${S.logos[slug] ? `<img src="${url(S.logos[slug])}" alt="" loading="lazy">` : ''}<bdi>${esc(name)}</bdi></span>`;
 // أسماء الأندية الأجنبية بحروفها الأصلية، والعربية بالعربية
 const ARAB_CC = 'sa qa ae kw bh om iq jo lb eg dz tn ly sd ma'.split(' ');
-const teamName = (m, t) => m.slug?.startsWith('tsdb.') ? CLUBS_AR[m.slug.slice(5)]?.[t.name] || t.name : /^(caf\.nations|fifa)/.test(m.slug) || m.national ? t.ar || teamAr(t.name) : teamAr(t.name);
+const teamName = (m, t) => m.slug?.startsWith('ko.') ? t.name : m.slug?.startsWith('tsdb.') ? CLUBS_AR[m.slug.slice(5)]?.[t.name] || t.name : /^(caf\.nations|fifa)/.test(m.slug) || m.national ? t.ar || teamAr(t.name) : teamAr(t.name);
 const clubName = p => ARAB_CC.includes(p.cc) && p.teamAr ? p.teamAr : teamAr(p.team);
 const isLive = m => m.state === 'in';
 const OFF = { STATUS_POSTPONED: 'تأجلت', STATUS_CANCELED: 'ألغيت', STATUS_ABANDONED: 'توقفت', STATUS_SUSPENDED: 'توقفت' };
@@ -308,15 +308,15 @@ async function loadDay(day, slug = 'all') {
     if (/^#\/(match|matches|live|watch)/.test(location.hash)) render(/^#\/(live|watch)/.test(location.hash));
   } catch { S.dayEvents[day] ||= []; }
 }
-const ORDER = ['fifa.world', 'uefa.champions', 'tsdb.ma', 'tsdb.eg', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.europa', 'caf.champions', 'afc.champions', 'ksa.1', 'tsdb.dz', 'tsdb.tn', 'tsdb.qa', 'tsdb.ae', 'tsdb.iq', 'ned.1', 'por.1', 'tur.1', 'bel.1', 'bra.1', 'arg.1', 'mex.1'];
+const ORDER = ['fifa.world', 'uefa.champions', 'tsdb.ma', 'ko.ma', 'tsdb.eg', 'ko.eg', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.europa', 'caf.champions', 'afc.champions', 'ksa.1', 'tsdb.dz', 'tsdb.tn', 'tsdb.qa', 'tsdb.ae', 'tsdb.iq', 'ned.1', 'por.1', 'tur.1', 'bel.1', 'bra.1', 'arg.1', 'mex.1'];
 const CLUBS_AR = {};
 // مناطق «كل المباريات»، والدوريات العربية الاثنان والعشرون
 const REGIONS = [['', 'الكل'], ['europe', 'أوروبا الغربية'], ['arab', 'الدوريات العربية'], ['latam', 'البرازيل والأرجنتين والمكسيك']];
-const inRegion = (r, s = '') => !r || (r === 'europe' ? /^(uefa|eng|esp|ita|ger|fra|por|ned|bel|sco|sui|aut)\./ : r === 'arab' ? /^(tsdb|ksa)\./ : /^(bra|arg|mex)\./).test(s);
+const inRegion = (r, s = '') => !r || (r === 'europe' ? /^(uefa|eng|esp|ita|ger|fra|por|ned|bel|sco|sui|aut)\./ : r === 'arab' ? /^(tsdb|ksa|ko)\./ : /^(bra|arg|mex)\./).test(s);
 const ARAB22 = { ma: 'المغرب', dz: 'الجزائر', tn: 'تونس', ly: 'ليبيا', eg: 'مصر', sd: 'السودان', mr: 'موريتانيا', so: 'الصومال', dj: 'جيبوتي', km: 'جزر القمر', sa: 'السعودية', ae: 'الإمارات', qa: 'قطر', kw: 'الكويت', bh: 'البحرين', om: 'عُمان', ye: 'اليمن', iq: 'العراق', sy: 'سوريا', jo: 'الأردن', lb: 'لبنان', ps: 'فلسطين' };
 const NO_FIXTURES = ['ye', 'so', 'dj', 'km', 'lb', 'ps']; // لا مصدر عندنا لجدول مبارياتها
 function arabNote(list) {
-  const has = new Set(list.map(m => m.slug === 'ksa.1' ? 'sa' : m.slug.replace('tsdb.', '')));
+  const has = new Set(list.filter(m => !m.slug.startsWith('ko.')).map(m => m.slug === 'ksa.1' ? 'sa' : m.slug.replace('tsdb.', '')));
   const quiet = Object.keys(ARAB22).filter(k => !has.has(k) && !NO_FIXTURES.includes(k));
   return `${quiet.length ? `<p class="note">لا مباريات دوري في هذا اليوم لدى: ${quiet.map(k => ARAB22[k]).join('، ')}.</p>` : ''}<p class="note">لا يتوفر لنا جدول مباريات: ${NO_FIXTURES.map(k => ARAB22[k]).join('، ')}.</p>`;
 }

@@ -1,6 +1,7 @@
 // الدوريات العربية من صفحات كووورة العامة: الترتيب للمقارنة والتصحيح، والهدافون وصناع الأهداف، وتشكيلات وإحصائيات المباريات
 // وقائع وأرقام فقط مع ذكر المصدر، وبعدد طلبات محدود. لا نأخذ صوراً ولا نصوصاً.
 import { seasonOf } from './fixtures.mjs';
+import { cups } from './cups.mjs';
 export const COMP = { ma: 'الدوري-المغربي-الممتاز/1eruend45vd20g9hbrpiggs5u', eg: 'الدوري-المصري-الممتاز/8k1xcsyvxapl4jlsluh3eomre', dz: 'الرابطة-الجزائرية-الأولى/57nu0wygurzkp6fuy5hhrtaa2', tn: 'الرابطة-التونسية-المحترفة-الأولى/f4jc2cc5nq7flaoptpi5ua4k4',
   ly: 'الدوري-الليبي-الممتاز/83ib9ygyuj24tov28t0ihv2le', sd: 'السودان-1/2c01jrik7ggtta321pstz8tm4', sa: 'دوري-روشن-السعودي/ea0h6cf3bhl698hkxhpulh2zz', qa: 'دوري-نجوم-قطر/xaouuwuk8qyhv1libkeexwjh', ae: 'دوري-الخليج-العربي/f39uq10c8xhg5e6rwwcf6lhgc', kw: 'الدوري-الكويتي-الممتاز/3j81qr7yc4gdnakfwnxf95ovh',
   bh: 'الدوري-البحريني-الممتاز/82wo38rqeizxlfjjhfjy4rx7u', om: 'الدوري-العماني-عمانتل/1txej2dzohnydl21zc9pgx6hy', iq: 'دوري-نجوم-العراق/duuc1qczfnawwncru1ly6o66', jo: 'الدوري-الأردني/145hkd59i6foieuwr4mwi6wlq', sy: 'سوريا-1/6g4vcneo8yvvf0f9cy38o3hy2' };
@@ -50,7 +51,7 @@ export function readGame(d, now) {
 }
 
 // كل ثلاث ساعات للترتيب، وكل تحديث للدوريات التي فيها مباراة قريبة أو جارية
-export async function kooora({ arab, games, matches, meta, now, problems, nameOf }) {
+export async function kooora({ arab, games, matches, old = [], meta, now, problems, nameOf }) {
   const full = !meta.koAt || +now - Date.parse(meta.koAt) > 3 * HOUR, hot = k => matches.some(m => m.slug === (k === 'sa' ? '' : `tsdb.${k}`) && Date.parse(m.date) - now < 1.3 * HOUR && now - Date.parse(m.date) < 4 * HOUR);
   const season = seasonOf(now).replace(/-\d\d(\d\d)$/, '–$1'), found = [], report = [];
   let fails = 0;
@@ -78,6 +79,7 @@ export async function kooora({ arab, games, matches, meta, now, problems, nameOf
   } };
   await Promise.all([worker(), worker(), worker()]);
   if (full && fails < 5) meta.koAt = now.toISOString();
+  const nCups = await cups({ page, matches, old, meta, now, full, problems });
   // ربط المباريات بما عندنا، وإضافة الدوري الليبي الذي لا يوفره مصدر المباريات الأول
   for (const [k, x] of found) {
     const post = x.status === 'RESULT', has = x.score?.teamA != null && x.status !== 'FIXTURE', link = `${x.link?.slug || ''}/${x.id}`;
@@ -101,6 +103,6 @@ export async function kooora({ arab, games, matches, meta, now, problems, nameOf
   await Promise.all([reader(), reader(), reader()]);
   for (const [id, g] of Object.entries(games)) if (now - Date.parse(g.at) > 15 * DAY) delete games[id];
   matches.sort((a, b) => a.date.localeCompare(b.date));
-  console.log(`كووورة: ${found.length} مباراة، ${n} تفاصيل، جداول محدّثة: ${report.join('، ') || 'لا شيء'}`);
+  console.log(`كووورة: ${found.length} مباراة، ${nCups} في الكؤوس، ${n} تفاصيل، جداول محدّثة: ${report.join('، ') || 'لا شيء'}`);
 }
 const t0 = (a, season) => a?.season === season;
