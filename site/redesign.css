@@ -263,4 +263,5 @@ h2{font-size:1.4rem}
 .story p img,.story figure img{max-width:100%}.story h3{font-size:1.08rem;margin:20px 0 4px}
 .cmspage{margin:10px auto 16px}
 .tier{display:inline-block;margin-inline-start:8px;padding:2px 12px;border-radius:999px;font-size:.82rem;font-weight:700;background:#eee6fb;color:#2B0A5C;border:1px solid #cdb9f2}.tier.t-official,.tier.t-multi{background:#e4f5e9;color:#12602c;border-color:#9fd6b0}.tier.t-unconfirmed,.tier.t-rumour{background:#fdf0dd;color:#7a4a00;border-color:#efca8c}
+.ad-slot{margin:18px auto;max-width:970px;text-align:center;overflow:hidden}.ad-slot small{display:block;font-size:.7rem;color:#777}
 .askme{max-width:780px;margin:16px auto;padding:14px 18px;background:#2B0A5C;color:#fff;border-radius:14px;font-weight:700;font-size:1.1rem}.askme span{display:block;font-weight:400;font-size:.9rem;opacity:.85}

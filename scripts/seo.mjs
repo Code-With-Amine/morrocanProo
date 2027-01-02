@@ -1,5 +1,5 @@
 // صفحة ثابتة لكل خبر (عنوان ووصف وبيانات Schema.org) وخريطة الموقع؛ لا يغيّر البيانات
-import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, readdir } from 'node:fs/promises';
 const ROOT = new URL('../site/', import.meta.url), SITE = 'https://yallahpro.com/';
 import { art } from '../site/art.js';
 import { decide, freeTv } from '../site/live-rights.js';
@@ -66,3 +66,17 @@ console.log(`صفحات المباريات: ${games.length}`);
 const pages = [[SITE, updated], [`${SITE}about.html`], [`${SITE}privacy.html`], [`${SITE}terms.html`], ...indexed];
 await writeFile(new URL('sitemap.xml', ROOT), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(([u, d]) => `<url><loc>${u}</loc>${d ? `<lastmod>${String(d).slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 console.log(`صفحات المقالات: ${news.length} | في خريطة الموقع: ${indexed.length}`);
+
+// AdSense: متى وُضع رقم الناشر في ads.json أضفنا ads.txt ووسم التحقق والسكريبت إلى الصفحات العامة
+const ads = await load('ads.json', {});
+if (/^ca-pub-\d{16}$/.test(ads.client || '')) {
+  await writeFile(new URL('ads.txt', ROOT), `google.com, ${ads.client.slice(3)}, DIRECT, f08c47fec0942fa0\n`);
+  const tags = `<meta name="google-adsense-account" content="${ads.client}">\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads.client}" crossorigin="anonymous"></script>\n</head>`;
+  const html = async dir => (await readdir(new URL(dir, ROOT)).catch(() => [])).filter(f => f.endsWith('.html')).map(f => dir + f);
+  // صفحات الإدارة والخطأ لا إعلانات فيها
+  for (const f of [...await html(''), ...await html('a/'), ...await html('m/')].filter(f => !/^(admin|editor|review|404)\.html$/.test(f))) {
+    const page = await readFile(new URL(f, ROOT), 'utf8');
+    if (!page.includes('google-adsense-account')) await writeFile(new URL(f, ROOT), page.replace('</head>', () => tags));
+  }
+  console.log('AdSense: أضيف ads.txt ووسوم الإعلانات');
+}
