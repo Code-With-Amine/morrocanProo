@@ -48,7 +48,7 @@ async function fromSite(data) {
   app.querySelector('form.fix').scrollIntoView();
 }
 function panel({ news, messages = [], stats, visits, pending, approved, comments, live }) {
-  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn" href="editor.html?key=new">✍️ مقال جديد بالمحرر</a> <a class="btn ghost" href="#content">آخر التعديلات</a> <a class="btn ghost" href="#live">YallahPro Live</a> <a class="btn ghost" href="#community">المجتمع والتوقعات</a> <a class="btn ghost" href="#satadmin">SAT GUIDE</a> <a class="btn ghost" href="#hubadmin">القيم والصفقات</a></p>
+  app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn" href="editor.html?key=new">✍️ مقال جديد بالمحرر</a> <a class="btn ghost" href="#content">آخر التعديلات</a> <a class="btn ghost" href="#live">YallahPro Live</a> <a class="btn ghost" href="#community">المجتمع والتوقعات</a> <a class="btn ghost" href="#satadmin">دليل القنوات</a> <a class="btn ghost" href="#hubadmin">القيم والصفقات</a></p>
 <section id="content"></section><div id="newsroom"></div>
 <form class="draft post" id="new"><h2>منشور سريع (قصير)</h2>
 <label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>

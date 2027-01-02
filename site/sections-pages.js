@@ -58,7 +58,7 @@ export function regionPage(kind, arg, x) {
 // ---------- الانتقالات ----------
 export function transfersPage(arg, x) {
   const [who = '', sec = 'done'] = String(arg || '').split('~');
-  if (who !== 'arab' && who !== 'world') return head('انتقالات اللاعبين', 'اختر الفئة.')
+  if (who !== 'arab' && who !== 'world') return head('Mercato', 'اختر الفئة.')
     + [['arab', 'اللاعبون العرب'], ['world', 'اللاعبون العالميون']].map(([k, v]) => `<details class="drop"><summary>${v}</summary><a href="#/transfers/${k}">الصفقات المنجزة</a>${x.S.deals.rumours.some(t => t.who === k) ? `<a href="#/transfers/${k}~rumours">الشائعات واهتمام الأندية</a>` : ''}</details>`).join('');
   const rumours = sec === 'rumours', list = x.S.deals[rumours ? 'rumours' : 'done'].filter(t => t.who === who);
   const card = t => `<li class="deal ${rumours ? 'rumour' : ''}"><header>${t.nat ? x.flag(t.nat) : ''}<b>${x.esc(t.player)}</b><em>${rumours ? 'شائعة' : 'صفقة'}</em></header>

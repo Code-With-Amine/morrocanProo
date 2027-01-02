@@ -24,7 +24,7 @@ const live = c => c.feeds.filter(f => f.state !== 'archived');
 const qualities = c => [...new Set([c.quality, ...live(c).map(f => f.quality), /4K|UHD/i.test(c.name) ? '4K' : ''].filter(Boolean))];
 const lastCheck = list => list.flatMap(c => c.feeds.map(f => f.checked)).filter(Boolean).sort().at(-1);
 const tabs = cur => `<div class="tabs even">${[['', 'القنوات'], ['/sats', 'الأقمار'], ['/guide', 'كيف ألتقطها؟']].map(([k, v]) => `<a class="tab" href="#/sat${k}" ${k === cur ? 'aria-current="true"' : ''}>${v}</a>`).join('')}</div>`;
-const head = (cur, h = 'SAT GUIDE – دليل القنوات الرياضية', p = '') => `<div class="page"><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>${tabs(cur)}`;
+const head = (cur, h = 'دليل القنوات الرياضية', p = '') => `<div class="page"><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>${tabs(cur)}`;
 
 // ---------- القائمة ----------
 const F = { q: '', country: '', sat: '', league: '', enc: '', quality: '', shown: 40 };

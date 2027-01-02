@@ -76,6 +76,7 @@ export function enricher({ players, arab, tables, matches, teamsAr, clubs, right
     // اللاعب: اسمه الكامل مذكور في العنوان أو النص
     const words = text.split(' '), found = [];
     for (let i = 0; i < words.length && found.length < 2; i++) for (let k = 4; k >= 2; k--) { const s = words.slice(i, i + k).join(' '), p = byName.get(s) || byName.get(s.replace(/^[وفبلك]/, '')); if (p && !found.includes(p)) { found.push(p); break; } }
+    if (n.report && n.player) { const p = players.find(p => p.name === n.player); if (p?.ar && !found.includes(p)) found.unshift(p); }
     if (!found.length && n.pic?.who) { const p = byName.get(norm(n.pic.who)); if (p) found.push(p); }
     for (const p of found) {
       const club_ = p.teamAr && /[\u0600-\u06ff]/.test(p.teamAr) ? p.teamAr : teamsAr[p.team] || p.team, bits = [`${p.ar} لاعب من ${LAND[p.nat || 'ma']}${p.age ? ` يبلغ ${p.age} ${p.age % 100 > 10 ? 'عاماً' : 'أعوام'}` : ''}${POS[p.pos] ? `، يشغل مركزاً في ${POS[p.pos]}` : ''}، ويلعب مع ${club_}${p.league && !/^أندية في/.test(p.league) ? ` في ${p.league}` : ''}.`];
@@ -86,6 +87,8 @@ export function enricher({ players, arab, tables, matches, teamsAr, clubs, right
     // الأندية: نبحث في دوري بلد الخبر أولاً، حتى لا يختلط «الأهلي» المصري بالسعودي
     const home = n.cc === 'sa' ? 'ksa.1' : LEAGUE[n.cc]?.[0] || { eng: 'eng.1', esp: 'esp.1', ita: 'ita.1', ger: 'ger.1', fra: 'fra.1' }[n.league] || '', slugs = home ? [home] : n.section === 'world' || n.section === 'pros' ? ESPN.map(x => x[0]).filter(s => s !== 'ksa.1') : [];
     for (const slug of slugs) for (const c of all[slug]?.rows || []) if (used.size < 2 && !used.has(c) && has(title, c.ar)) { used.add(c); out.push(...club(c, slug)); }
+    // تقارير الموقع نصها من صياغتنا: إن لم يُذكر ناد في العنوان أخذنا الأندية الأوروبية المذكورة في المتن (أسماؤها لا تلتبس)
+    if (n.report && !used.size) for (const slug of ESPN.map(x => x[0]).filter(s => s !== 'ksa.1')) for (const c of all[slug]?.rows || []) if (used.size < 2 && !used.has(c) && c.ar.length > 3 && has(text, c.ar)) { used.add(c); out.push(...club(c, slug)); }
     const p = found[0]; if (!used.size && p?.slug && all[p.slug]) { const c = all[p.slug].rows.find(r => r.name === p.team); if (c) out.push(...club(c, p.slug)); }
     return out.slice(0, 6);
   };

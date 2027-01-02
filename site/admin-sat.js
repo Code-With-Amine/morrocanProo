@@ -20,7 +20,7 @@ export async function satPanel(el, send) {
     const feeds = new Map(base.feeds.map(f => [f.id, f])); for (const f of edits.feeds) feeds.set(f.id, f);
     const form = (kind, defs, data, title) => `<details ${data.id ? 'open' : ''}><summary>${title}</summary><form class="draft" data-sk="${kind}" data-id="${esc(data.id || '')}">${defs.map(d => input(d, data[d[0]], base.satellites)).join('')}<div class="row"><button class="go">حفظ</button></div></form></details>`;
     const rows = [...feeds.values()].sort((a, b) => String(a.checked).localeCompare(String(b.checked))).map(f => `<div class="draft"><b><bdi>${esc(chans.get(f.channel)?.name || f.channel)}</bdi></b><small dir="ltr">${esc(f.sat)} ${esc(f.freq)} ${esc(f.pol)} ${esc(f.sr)}</small><small>${STATE_AR[feedState(f)]}${f.checked ? `، ${esc(f.checked)}` : ''}</small><div class="row"><button type="button" class="go" data-edit="feed" data-id="${esc(f.id)}">تعديل ومراجعة المصادر</button>${edits.feeds.some(x => x.id === f.id) ? `<button type="button" class="no-go" data-del="feed" data-id="${esc(f.id)}">حذف</button>` : ''}</div></div>`).join('');
-    el.innerHTML = `<h2>SAT GUIDE: القنوات والترددات</h2>${msg ? `<p class="note">${esc(msg)}</p>` : ''}<datalist id="satch">${[...chans.values()].map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</datalist>
+    el.innerHTML = `<h2>دليل القنوات: القنوات والترددات</h2>${msg ? `<p class="note">${esc(msg)}</p>` : ''}<datalist id="satch">${[...chans.values()].map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</datalist>
 <p class="note">الترتيب من الأقدم تحققاً. لا يظهر التردد «مؤكداً» للزوار إلا بمصدرين من موقعين مختلفين.</p>
 ${form('feed', FEED, editing.feed, editing.feed.id ? 'تعديل تردد' : 'إضافة تردد')}${form('channel', CH, editing.channel, editing.channel.id ? `تعديل قناة ${esc(editing.channel.name || '')}` : 'إضافة قناة')}
 <details><summary>الترددات (${feeds.size})</summary>${rows || '<p class="empty">لا شيء بعد.</p>'}</details>
@@ -46,5 +46,5 @@ ${form('feed', FEED, editing.feed, editing.feed.id ? 'تعديل تردد' : 'إ
     go({ op: 'save', kind, item }, 'حُفظ.');
   });
   const r = await send({ action: 'a.sat' }).catch(() => null);
-  if (r?.sat) { edits = r.sat; draw(); } else el.innerHTML = '<h2>SAT GUIDE</h2><p class="note">تظهر بعد لصق ملف السكريبت الجديد ونشر إصدار جديد.</p>';
+  if (r?.sat) { edits = r.sat; draw(); } else el.innerHTML = '<h2>دليل القنوات</h2><p class="note">تظهر بعد لصق ملف السكريبت الجديد ونشر إصدار جديد.</p>';
 }

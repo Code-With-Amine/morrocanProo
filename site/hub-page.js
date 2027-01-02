@@ -50,7 +50,7 @@ const crest = c => /^https:\/\/a\.espncdn\.com\//.test(c?.logo || '') ? `<img cl
 const commons = (f, w) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=${w}`;
 const photo = (p, w = 120) => p.ph ? `<img class="face" src="${esc(commons(p.ph, w))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="face" aria-hidden="true">${esc(name(p).charAt(0))}</span>`;
 const plink = p => `<a class="who" href="#/data/p-${esc(p.id)}">${photo(p)}<span><b><bdi>${esc(name(p))}</bdi></b><small><bdi>${esc(clubName(club(p.c)))}</bdi>، ${esc(nat(p.nat))}${p.age ? `، ${p.age} سنة` : ''}</small></span></a>`;
-const tabs = cur => `<div class="tabs shelf">${[['', 'اللاعبون'], ['/clubs', 'الأندية'], ['/compare', 'المقارنة'], ['/talents', 'المواهب'], ['/values', 'القيم والصفقات'], ['/moves', 'الانتقالات'], ['/about', 'المصادر والمعايير']].map(([k, v]) => `<a class="tab" href="#/data${k}" ${k === `/${cur}` || k === cur ? 'aria-current="true"' : ''}>${v}</a>`).join('')}</div>`;
+const tabs = cur => `<div class="tabs shelf">${[['', 'اللاعبون'], ['/clubs', 'الأندية'], ['/compare', 'المقارنة'], ['/talents', 'المواهب'], ['/values', 'القيم والصفقات'], ['/moves', 'Mercato'], ['/about', 'المصادر والمعايير']].map(([k, v]) => `<a class="tab" href="#/data${k}" ${k === `/${cur}` || k === cur ? 'aria-current="true"' : ''}>${v}</a>`).join('')}</div>`;
 const head = (cur, h = 'مركز بيانات كرة القدم', p = '') => `<div class="page"><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>${tabs(cur)}`;
 const stamp = () => `<p class="satstamp">قوائم الأندية وإحصائيات الموسم من ESPN، آخر تحديث <bdi>${esc(data.updated)}</bdi>. القيم والأسعار والعقود تظهر فقط حين يوجد لها مصدر.</p>`;
 const empty = t => `<p class="empty">${t}</p>`;

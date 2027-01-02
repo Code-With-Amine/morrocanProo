@@ -373,7 +373,7 @@ ${f ? carousel('game-car', 'مباريات المحترفين العرب', '#/ma
 <p class="today"><a class="btn" href="#/matches/all">كل مباريات اليوم والنتائج</a></p>
 ${block('آخر الأخبار', '#/search', 'أرشيف الأخبار', grid(latest))}
 ${block('المحترفون العرب', '#/news', 'كل أخبار المحترفين', grid(pros), 'band')}
-${block('الانتقالات', '#/transfers', 'كل الانتقالات', moves.length ? `<div class="two">${moves.map(n => story(n, true)).join('')}</div>` : '')}
+${block('Mercato', '#/transfers', 'كل الانتقالات', moves.length ? `<div class="two">${moves.map(n => story(n, true)).join('')}</div>` : '')}
 ${block('كرة القدم العالمية', '#/world', 'المزيد', grid(world))}
 ${block('الكرة العربية', '#/arab', 'المزيد', grid(arab))}
 <a class="playnow" href="#/fun/shootout"><span><b>ليلة الترجيح</b>خمس ركلات تفصلك عن الفوز. العب ضد الكمبيوتر أو تحدَّ صديقك.</span><i>العب الآن</i></a>
@@ -389,7 +389,7 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
   },
   watch: id => { loadDay(dayKey(Date.now())); return watchPage(id); },
   matches(arg) {
-    if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة</h1><p>اختر ما تريد متابعته.</p></div><h2>الدوريات العربية: المباريات والقنوات</h2><div class="flaggrid">${[['eg', 'الدوري المصري'], ['ma', 'البطولة المغربية'], ['sa', 'الدوري السعودي'], ['dz', 'الدوري الجزائري'], ['tn', 'الدوري التونسي'], ['qa', 'دوري نجوم قطر'], ['ae', 'الدوري الإماراتي']].filter(([k]) => leagueHas(k)).map(([k, t]) => `<a href="#/league/${k}">${flag(k)}<span>${t}</span></a>`).join('')}</div>
+    if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة لها</h1><p>اختر ما تريد متابعته.</p></div><h2>الدوريات العربية: المباريات والقنوات</h2><div class="flaggrid">${[['eg', 'الدوري المصري'], ['ma', 'البطولة المغربية'], ['sa', 'الدوري السعودي'], ['dz', 'الدوري الجزائري'], ['tn', 'الدوري التونسي'], ['qa', 'دوري نجوم قطر'], ['ae', 'الدوري الإماراتي']].filter(([k]) => leagueHas(k)).map(([k, t]) => `<a href="#/league/${k}">${flag(k)}<span>${t}</span></a>`).join('')}</div>
 <h2>حسب المحترفين</h2><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.filter(([cc]) => S.tvAll.some(m => hasNat(m, cc))).map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many}</span></a>`).join('')}</div>`;
     if (arg !== 'all' && !/^n-/.test(arg)) return pages.match(arg);
     const nat = /^n-/.test(arg || '') ? arg.slice(2) : '', now = Date.now(), week = [-1, 0, 1, 2, 3, 4, 5, 6].map(i => now + i * DAY);
@@ -665,7 +665,7 @@ ${Object.entries(m.pos).map(([cc, [x, y]]) => { const [dx, dy] = area === 'arab'
 }
 
 // ---------- مسار التنقل وزر الرجوع إلى الصفحة الأم ----------
-const TITLES = { data: 'مركز البيانات', sat: 'SAT GUIDE', community: 'المجتمع', predictions: 'توقعات المباريات', account: 'حسابي', member: 'ملف عضو', stats: 'الإحصائيات', photos: 'أرشيف الصور', live: 'YallahPro Live', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'الانتقالات', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'البورصة', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
+const TITLES = { data: 'مركز البيانات', sat: 'دليل القنوات', community: 'المجتمع', predictions: 'توقعات المباريات', account: 'حسابي', member: 'ملف عضو', stats: 'الإحصائيات', photos: 'أرشيف الصور', live: 'Live مباشر', watch: 'البث', search: 'البحث والأرشيف', matches: 'المباريات والقنوات الناقلة لها', news: 'أخبار المحترفين', world: 'الكرة العالمية', arab: 'الكرة العربية', transfers: 'Mercato', cups: 'البطولات', leagues: 'الدوريات', league: 'الدوريات', market: 'بورصة اللاعبين', fifa: 'ترتيب الفيفا', guide: 'دليل المحترفين', player: 'دليل المحترفين', talents: 'Scouting', fans: 'جماهير وشغف', tactics: 'تكتيك', learn: 'الأكاديمية', fun: 'ترفيه', stadiums: 'الملاعب', skills: 'مهارات النجوم', contact: 'اتصل بنا', story: 'الخبر', match: 'المباراة', lnews: 'أخبار الدوريات', moment: 'لقطة اليوم', reports: 'تقارير', credits: 'المصادر' };
 const EUROKEYS = ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den'];
 // سلسلة الصفحات الأم للمسار الحالي: [[العنوان، الرابط]…]
 function trail(page, arg = '') {
@@ -743,7 +743,7 @@ function tickerNews(page, arg = '') {
   else if (page === 'arab' || (page === 'leagues' && first === 'arab')) { list = S.arab; name = 'الكرة العربية'; }
   else if (page === 'world' || page === 'cups' || page === 'leagues') { list = S.world; name = 'الكرة العالمية'; }
   else if (page === 'news') { list = first === 'world' ? S.world : [...S.ma, ...S.pros]; name = 'أخبار المحترفين'; }
-  else if (page === 'transfers') { list = base.filter(n => n.cat === 'transfer'); name = 'الانتقالات'; }
+  else if (page === 'transfers') { list = base.filter(n => n.cat === 'transfer'); name = 'Mercato'; }
   if (!list.length) { list = base; name = 'آخر الأخبار'; }
   return [name, [...list].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)];
 }
