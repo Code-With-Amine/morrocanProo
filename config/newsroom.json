@@ -4,7 +4,6 @@
   "disabledSources": [],
   "officialSources": ["UEFA", "FIFA", "CAF", "AFC"],
   "extraFeeds": [
-    ["The Guardian", "https://www.theguardian.com/football/rss"],
     ["ESPN", "https://www.espn.com/espn/rss/soccer/news"],
     ["Kicker", "https://newsfeed.kicker.de/news/fussball"],
     ["Gazzetta dello Sport", "https://www.gazzetta.it/rss/calcio.xml"],

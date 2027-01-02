@@ -43,7 +43,7 @@ function parseRss(xml, source) {
     let title = strip(tag('title')); const src = source || strip(tag('source'));
     if (!source && src && title.endsWith(` - ${src}`)) title = title.slice(0, -src.length - 3);
     const link = strip(tag('link')) || strip(tag('guid')), d = new Date(strip(tag('pubDate')));
-    return { title, link, src, date: +d, summary: source ? strip(tag('description')).slice(0, 400) : '' };
+    return { title, link, src, date: +d, summary: source ? strip(tag('description')).slice(0, 300) : '' };
   }).filter(i => i.title && i.date && /^https?:/.test(i.link) && now - i.date < 36 * HOUR && !off(i.title) && (!/skysports\.com/.test(i.link) || /football/.test(i.link)));
 }
 async function collect(players, seen) {
@@ -65,8 +65,8 @@ async function collect(players, seen) {
   }
   if (!alive) throw new Error('لم يستجب أي مصدر');
   const top = (l, n) => l.sort((a, b) => !!b.player - !!a.player || b.date - a.date).slice(0, n);
-  return [...top(got.ma, 40), ...top(got.arab, 25), ...top(got.world, 25), ...top(got.moment, 8), ...top(got.fans, 8),
-    ...Object.values(Object.groupBy(got.league, i => i.league)).flatMap(l => top(l, 3)), ...top(got.reports, 8), ...top(got.tactics, 6)];
+  return [...top(got.ma, 30), ...top(got.arab, 20), ...top(got.world, 30), ...top(got.moment, 4), ...top(got.fans, 4),
+    ...top(Object.values(Object.groupBy(got.league, i => i.league)).flatMap(l => top(l, 1)), 15), ...top(got.reports, 4), ...top(got.tactics, 3)];
 }
 
 // ---------- النموذج ----------
@@ -74,9 +74,11 @@ let model = MODEL;
 class Quota extends Error {}
 async function ai(system, input) {
   for (let i = 0; ; i++) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: AbortSignal.timeout(120000),
+    let r;
+    try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: AbortSignal.timeout(240000),
       headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, // المفتاح في الترويسة لا في الرابط
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } }) });
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } }) }); }
+    catch (e) { r = { ok: false, status: 504, text: async () => e.message }; } // انتهاء المهلة يعامل كازدحام
     if (r.ok) return JSON.parse((await r.json()).candidates[0].content.parts.map(p => p.text || '').join(''));
     const busy = r.status === 429 || r.status >= 500;
     // عند الازدحام أو نفاد الحصة ننتقل إلى النموذج الأخف
@@ -130,6 +132,7 @@ async function main() {
   if (!hasRepo) throw new Error('يلزم GITHUB_REPOSITORY و GITHUB_TOKEN');
   const players = (await load('players.json', { players: [] })).players, matches = (await load('matches.json', { events: [] })).events;
   const articles = (await load('articles.json', { list: [] })).list;
+  const t0 = Date.now();
   const old = await issues('state=all&sort=created&direction=desc', 3);
   const pending = old.filter(i => i.state === 'open' && i.labels.some(l => l.name === LABELS.draft)).length;
   for (const name of Object.values(LABELS)) await gh('labels', { name, color: name === LABELS.live ? '1a7f37' : name === LABELS.no ? 'b60205' : '5319e7' }).catch(() => {});
@@ -143,6 +146,7 @@ async function main() {
   const count = Object.fromEntries(Object.keys(PER_RUN).map(k => [k, 0])); let made = 0, live = 0, failed = 0;
   for (const s of stories) {
     const sec = s.section in PER_RUN ? s.section : 'world', src = (s.items || []).map(n => items[n]).filter(Boolean);
+    if (Date.now() - t0 > 18 * 60000) break;
     if (made >= CFG.maxPerRun || !src.length || !s.facts?.length || count[sec] >= PER_RUN[sec]) continue;
     const player = src.find(i => i.player)?.player || s.person || null, ctx = context(player, players, matches, articles);
     const conflicts = (s.conflicts || []).map(String).filter(Boolean);
