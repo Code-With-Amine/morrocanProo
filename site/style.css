@@ -375,3 +375,4 @@ table.std.rank :is(th,td):nth-child(n){display:table-cell}table.std tr.home td{b
 .map.stmap text{font-size:14px}
 @media(prefers-reduced-motion:reduce){.stadium .cine img{animation:none}}
 .adminbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.logos small{display:block;font-size:.72rem;color:var(--violet);font-weight:600}

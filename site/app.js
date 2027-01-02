@@ -263,8 +263,8 @@ async function fixtures(slug) {
 }
 // مباريات الدوريات العربية المحفوظة في بيانات الموقع
 function localFixtures(key) {
-  const days = {}; for (const m of S.tvAll.filter(m => m.slug === `tsdb.${key}`)) (days[dayKey(m.date)] ||= []).push(m);
-  return Object.values(days).map(l => `<h3 class="group-title">${D.format(new Date(l[0].date))}</h3><ol class="mlist">${l.map(m => matchRow(m)).join('')}</ol>`).join('') || none('لا توجد مباريات مبرمجة في هذه الأيام.');
+  const days = {}; for (const m of S.tvAll.filter(m => m.slug === `tsdb.${key}` || m.slug === `ko.${key}`).sort((a, b) => a.date.localeCompare(b.date))) (days[dayKey(m.date)] ||= []).push(m);
+  return Object.values(days).map(l => `<h3 class="group-title">${D.format(new Date(l[0].date))}</h3>${leagueBlocks(l)}`).join('') || none('لا توجد مباريات مبرمجة في هذه الأيام.');
 }
 // ما أدخله المدير يحل محل رقم المصدر لنفس اللاعب
 function scorersOf(key, wiki) {
@@ -282,7 +282,7 @@ function statsHtml(rows) {
   return `<dl class="lgstats">${box('مباريات لُعبت', Math.round(P))}${box('مجموع الأهداف', G)}${box('معدل الأهداف في المباراة', (G / P).toFixed(2))}${box('أقوى هجوم', `${a.gf} هدفاً`, a.name)}${box('أقوى دفاع', `استقبل ${d.ga}`, d.name)}${box('أكثر انتصارات', w.w, w.name)}${box('أكثر تعادلات', dr.d, dr.name)}</dl>`;
 }
 const freshScorers = a => !!a?.scorers?.length && (!a.scorersSeason || a.scorersSeason === a.season) && thisSeason(a) && Date.now() - +new Date(a.scorersAt || 0) < 35 * DAY;
-const leagueHas = k => !!LGS[k][1] || !!S.arabData[k]?.table?.length || S.tvAll.some(m => m.slug === `tsdb.${k}`) || S.handScorers.some(h => h.league === k);
+const leagueHas = k => !!LGS[k][1] || S.tvAll.some(m => m.slug === `ko.${k}`) || !!S.arabData[k]?.table?.length || S.tvAll.some(m => m.slug === `tsdb.${k}`) || S.handScorers.some(h => h.league === k);
 const lmark = k => { const [n, slug] = LGS[k], b = !slug && S.arabData[k]?.badge; return b ? `<img src="${url(b)}" alt="" loading="lazy">` : mark(slug, n); };
 
 // ---------- تصويت الجمهور ----------
@@ -353,8 +353,16 @@ function statsPage() {
 }
 function leagueBlocks(list, nat) {
   const by = {}; for (const m of list) (by[`${m.slug}|${m.league}`] ||= []).push(m);
-  return Object.values(by).sort((a, b) => !a[0].slug - !b[0].slug || strength(a[0].slug) - strength(b[0].slug) || a[0].date.localeCompare(b[0].date))
+  return Object.values(by).sort((a, b) => !a[0].slug - !b[0].slug || compRank(a[0].slug) - compRank(b[0].slug) || a[0].date.localeCompare(b[0].date))
     .map(l => `<section class="comp"><h3>${league(l[0].slug, l[0].league)}</h3><ol class="mlist">${l.sort((a, b) => a.date.localeCompare(b.date)).map(m => matchRow(m, nat)).join('')}</ol></section>`).join('');
+}
+// الكأس تأتي بعد دوري بلدها مباشرة
+const compRank = s => { const tier = +(s.match(/\.(\d+)$/)?.[1] || 0); if (ORDER.includes(s)) return strength(s); const top = Math.min(strength(s.replace(/\..*/, '.1')), strength(s.replace(/^ko\./, 'tsdb.'))); return tier > 1 ? 100 + top + tier / 10 : top + .5; };
+// مجموعات «كل المباريات»: القارية أولاً، ثم العربية، ثم أوروبا فأمريكا اللاتينية فأفريقيا فالباقي
+const GROUPS = [['البطولات القارية والدولية', /^(fifa|uefa|caf|afc|conmebol|concacaf)\./], ['الدوريات والكؤوس العربية', /^(tsdb|ko|ksa)\./], ['أوروبا: الدوريات والكؤوس', /^(eng|esp|ita|ger|fra|por|ned|bel|tur|sco|gre|aut|sui|den|cyp|rou|rus|nor|swe)\./], ['البرازيل والأرجنتين وأمريكا', /^(bra|arg|mex|usa|col|chi|uru|per|ecu|par|bol|ven)\./], ['أفريقيا', /^(rsa|nga|gha|ken)\./], ['مسابقات أخرى', /./]];
+function grouped(list) {
+  const left = new Set(list);
+  return GROUPS.map(([title, re]) => { const l = [...left].filter(m => re.test(m.slug) || title === 'مسابقات أخرى'); l.forEach(m => left.delete(m)); return l.length ? `<h2>${title} <small>(${l.length})</small></h2>${leagueBlocks(l)}` : ''; }).join('');
 }
 
 // ---------- الصفحات ----------
@@ -389,8 +397,7 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
   },
   watch: id => { loadDay(dayKey(Date.now())); return watchPage(id); },
   matches(arg) {
-    if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة لها</h1><p>اختر ما تريد متابعته.</p></div><h2>الدوريات العربية: المباريات والقنوات</h2><div class="flaggrid">${[['eg', 'الدوري المصري'], ['ma', 'البطولة المغربية'], ['sa', 'الدوري السعودي'], ['dz', 'الدوري الجزائري'], ['tn', 'الدوري التونسي'], ['qa', 'دوري نجوم قطر'], ['ae', 'الدوري الإماراتي']].filter(([k]) => leagueHas(k)).map(([k, t]) => `<a href="#/league/${k}">${flag(k)}<span>${t}</span></a>`).join('')}</div>
-<h2>حسب المحترفين</h2><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.filter(([cc]) => S.tvAll.some(m => hasNat(m, cc))).map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many}</span></a>`).join('')}</div>`;
+    if (!arg) return `<div class="page"><h1>المباريات والقنوات الناقلة لها</h1><p>اختر ما تريد متابعته.</p></div><h2>حسب المحترفين</h2><div class="flaggrid"><a href="#/matches/all"><span class="ball">⚽</span><span>كل المباريات</span></a>${NATS.filter(([cc]) => S.tvAll.some(m => hasNat(m, cc))).map(([cc, , many]) => `<a href="#/matches/n-${cc}">${flag(cc)}<span>مباريات المحترفين ${many.replace(/ون$/, 'ين')}</span></a>`).join('')}</div>`;
     if (arg !== 'all' && !/^n-/.test(arg)) return pages.match(arg);
     const nat = /^n-/.test(arg || '') ? arg.slice(2) : '', now = Date.now(), week = [-1, 0, 1, 2, 3, 4, 5, 6].map(i => now + i * DAY);
     // لكل جنسية: الأيام التي فيها مباريات فقط، ونفتح على أقرب يوم قادم
@@ -409,7 +416,7 @@ ${block('فيديوهات وتحليلات', '#/skills', 'كل الفيديوه�
     return `<div class="page"><h1>${nat ? `مباريات المحترفين ${esc(NAT[nat]?.many || '').replace(/ون$/, 'ين')}` : 'كل المباريات'}</h1></div>
 <div class="tabs">${days.map(d => { const k = dayKey(d); return `<button data-day="${k}" aria-pressed="${k === cur}">${{ [dayKey(now - DAY)]: 'أمس', [today]: 'اليوم', [dayKey(now + DAY)]: 'غداً' }[k] || W.format(d)}<small>${DS.format(d)}</small></button>`; }).join('')}</div>
 ${nat ? '' : `<div class="tabs regions">${REGIONS.map(([k, t]) => `<button data-region="${k}" aria-pressed="${k === S.region}">${t}</button>`).join('')}</div>`}
-${(list = nat ? list : list.filter(m => inRegion(S.region, m.slug))).length ? leagueBlocks(list, nat) : !day && !nat ? '<p class="empty">جارٍ التحميل…</p>' : none('لا توجد مباريات في هذا اليوم.')}${!nat && S.region === 'arab' && day ? arabNote(list) : ''}`;
+${(list = nat ? list : list.filter(m => inRegion(S.region, m.slug))).length ? (nat ? leagueBlocks(list, nat) : grouped(list)) : !day && !nat ? '<p class="empty">جارٍ التحميل…</p>' : none('لا توجد مباريات في هذا اليوم.')}${!nat && S.region === 'arab' && day ? arabNote(list) : ''}`;
   },
   stats: () => statsPage(),
   community: a => communityPage(a),
@@ -500,15 +507,15 @@ ${!n.cms && n.ctx?.length ? `<section class="ctx"><h2>خلفية الخبر وأ
     const cur = areas.find(a => a[0] === arg) || areas[0];
     const keys = cur[0] === 'arab' ? NATS.map(n => n[0]) : cur[0] === 'europe' ? ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned', 'bel', 'tur', 'sco', 'aut', 'gre', 'sui', 'den'] : ['bra', 'arg', 'usa', 'mex', 'jpn', 'chn', 'rsa'];
     return `<div class="page"><h1>${cur[1]}</h1></div>${cur[0] === 'world' ? '' : countryMap(cur[0])}
-<div class="logos mini">${keys.filter(k => LGS[k] && leagueHas(k)).map(k => `<a href="#/league/${k}">${lmark(k)}<b>${esc(LGS[k][0])}</b></a>`).join('')}</div>`;
+<div class="logos mini">${keys.filter(k => LGS[k] && leagueHas(k)).map(k => `<a href="#/league/${k}">${lmark(k)}<b>${esc(LGS[k][0])}</b>${LGS[k][1] || S.tvAll.some(m => m.slug === `tsdb.${k}` || m.slug === `ko.${k}`) ? '<small>المباريات والقنوات</small>' : ''}</a>`).join('')}</div>`;
   },
   league(arg) {
     const [key, want = 'fixtures'] = String(arg || '').split('~'), l = LGS[key];
     if (!l) return pages.leagues('');
     const [title, slug, cup] = l, wiki = S.arabData[key];
     // نعرض فقط ما نملك له بيانات هذا الموسم
-    const list_ = scorersOf(key, freshScorers(wiki) ? wiki : null), assists = freshScorers(wiki) ? wiki?.assists || [] : [], local = S.tvAll.some(m => m.slug === `tsdb.${key}`);
-    const tabs = [['fixtures', 'المباريات', slug || local], ['table', 'الترتيب', slug || wiki?.table], ['scorers', 'الهدافون', slug || list_.length], ['assists', 'صناع الأهداف', slug || assists.length], ['stats', 'إحصائيات', slug || wiki?.table], ['teams', 'الأندية', slug || wiki?.table], ['cup', 'الكأس', cup]].filter(t => t[2]);
+    const list_ = scorersOf(key, freshScorers(wiki) ? wiki : null), assists = freshScorers(wiki) ? wiki?.assists || [] : [], local = S.tvAll.some(m => m.slug === `tsdb.${key}` || m.slug === `ko.${key}`);
+    const tabs = [['fixtures', 'المباريات والقنوات', slug || local], ['table', 'الترتيب', slug || wiki?.table], ['scorers', 'الهدافون', slug || list_.length], ['assists', 'صناع الأهداف', slug || assists.length], ['stats', 'إحصائيات', slug || wiki?.table], ['teams', 'الأندية', slug || wiki?.table], ['cup', 'الكأس', cup]].filter(t => t[2]);
     const sec = tabs.some(t => t[0] === want) ? want : tabs[0]?.[0] || '';
     const boxId = `#lg[data-k="${key}${sec}"]`, day_ = d => d ? D.format(new Date(d)) : '';
     const source = (s, d) => `<p class="note">المصدر: ${esc(s)}. آخر تحديث للأرقام: ${day_(d)}.</p>`;
