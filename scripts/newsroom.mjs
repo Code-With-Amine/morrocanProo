@@ -98,8 +98,9 @@ const WRITE = `أنت محرر في موقع رياضي عربي. اكتب تق�
 قواعد: استعمل كل الوقائع والبيانات ذات الصلة ولا تحذف منها. لا تخترع أي رقم أو تاريخ أو اسم أو تصريح أو خلفية من ذاكرتك. لا حشو ولا تكرار لإطالة النص: طوله بقدر مادته، ولا تكتب قسماً لا مادة له.
 ما في conflicts يُذكر بروايتيه. ما هو إشاعة أو غير مؤكد يُكتب بصيغته ويُنسب إلى مصدره. لا علامات تنصيص لتصريحات. لا مبالغة. لا روابط ولا قائمة مصادر (تضاف آلياً).
 العنوان جذاب ودقيق وأقل من 90 حرفاً. لا Markdown غير عناوين "## ". الأرقام بالأرقام 0-9.
+إن وصلك previous مع fix فأعد كتابته بعد حذف كل ما ذُكر في fix.
 أجب بـ JSON: {"title":"...","body":"..."}`;
-const VERIFY = `أنت مدقق وقائع. قارن المقال بالوقائع (facts) وبيانات الموقع (context). اذكر كل معلومة أو رقم أو اسم أو تصريح أو حكم في المقال لا سند له فيهما، أو جُزم به وهو في الأصل احتمال. صياغة الأسلوب ليست مخالفة.
+const VERIFY = `أنت مدقق وقائع. قارن المقال بالوقائع (facts) وبيانات الموقع (context). أسماء المصادر في sources، ونسبة الخبر إليها ليست مخالفة. اذكر كل معلومة أو رقم أو اسم أو تصريح أو حكم في المقال لا سند له فيهما، أو جُزم به وهو في الأصل احتمال. صياغة الأسلوب ليست مخالفة.
 أجب بـ JSON: {"unsupported":["..."]}`;
 
 const DAY = d => new Intl.DateTimeFormat('ar-MA-u-nu-latn', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(d));
@@ -151,14 +152,21 @@ async function main() {
     const player = src.find(i => i.player)?.player || s.person || null, ctx = context(player, players, matches, articles);
     const conflicts = (s.conflicts || []).map(String).filter(Boolean);
     try {
-      const a = await ai(WRITE, { facts: s.facts, conflicts, status: s.status, sources: [...new Set(src.map(i => i.src))], context: ctx });
-      if (!a.title || !a.body) throw new Error('رد ناقص');
-      const text = `${a.title} ${a.body}`;
-      const w = warnings(text, { facts: [...s.facts, ...conflicts] }, src, ctx).filter(x => !x.startsWith('مصدر واحد'));
-      const v = await ai(VERIFY, { article: text, facts: s.facts, conflicts, context: ctx });
-      if (!Array.isArray(v.unsupported)) throw new Error('رد التدقيق ناقص');
-      if (v.unsupported.length) w.push(`معلومات بلا سند في الوقائع: ${v.unsupported.join('؛ ')}`);
-      if (/https?:\/\//.test(text)) w.push('في النص رابط.');
+      const input = { facts: s.facts, conflicts, status: s.status, sources: [...new Set(src.map(i => i.src))], context: ctx };
+      const write = async extra => {
+        const a = await ai(WRITE, { ...input, ...extra });
+        if (!a.title || !a.body) throw new Error('رد ناقص');
+        const text = `${a.title} ${a.body}`;
+        const w = warnings(text, { facts: [...s.facts, ...conflicts] }, src, ctx).filter(x => !x.startsWith('مصدر واحد'));
+        const v = await ai(VERIFY, { article: text, ...input });
+        if (!Array.isArray(v.unsupported)) throw new Error('رد التدقيق ناقص');
+        if (v.unsupported.length) w.push(`معلومات بلا سند في الوقائع: ${v.unsupported.join('؛ ')}`);
+        if (/https?:\/\//.test(text)) w.push('في النص رابط.');
+        return { a, text, w };
+      };
+      let r = await write();
+      if (r.w.length) r = await write({ previous: r.a, fix: r.w }); // محاولة تصحيح واحدة
+      const { a, text, w } = r;
       const t = tier({ sources: src.map(i => i.src), official: CFG.officialSources, status: s.status, conflicts, titles: src.map(i => i.title).join(' ') });
       const auto = CFG.autoPublish && autoOk({ tier: t, warnings: w, text: `${text} ${src.map(i => i.title).join(' ')}` });
       if (!auto && pending >= QUEUE_MAX) continue;
