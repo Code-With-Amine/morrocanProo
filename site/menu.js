@@ -1,4 +1,4 @@
-// قوائم منسدلة في القائمة العلوية: تظهر عند مرور المؤشر، وباللمس عند الضغط الأول
+// قوائم منسدلة في القائمة العلوية: تظهر عند مرور المؤشر، وبلوحة المفاتيح
 const SUBS = {
   '#/transfers': [['#/transfers/arab', 'انتقالات اللاعبين العرب'], ['#/transfers/world', 'انتقالات اللاعبين العالميين']],
   '#/news': [['#/news/arab', 'أخبار اللاعبين العرب'], ['#/news/world', 'أخبار اللاعبين العالميين']],
@@ -23,7 +23,8 @@ for (const a of strip.querySelectorAll('a')) {
   a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') open(a); });
   a.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') later(); });
   a.addEventListener('focus', () => { if (a.matches(':focus-visible')) open(a); });
-  a.addEventListener('click', e => { if (owner !== a) { e.preventDefault(); open(a); } else close(); });
+  // الضغطة تفتح الصفحة مباشرة (وفيها اختيار الفئة). القائمة المنسدلة تبقى للمؤشر ولوحة المفاتيح
+  a.addEventListener('click', close);
 }
 box.addEventListener('pointerenter', () => clearTimeout(timer));
 box.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') later(); });
