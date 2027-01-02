@@ -38,13 +38,15 @@ const MAX = 1500;
 const whole = s => { if (s.length <= MAX) return s; const cut = s.slice(0, MAX), end = Math.max(...['.', '!', '؟', '\n'].map(c => cut.lastIndexOf(c))); return end > 400 ? cut.slice(0, end + 1).trim() : `${cut.replace(/\s+\S*$/, '')}…`; };
 // يحافظ على فقرات الملخص
 const paras = s => unent(unent(s)).replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/ ?\n[\s]*/g, '\n').trim();
+// ذيل ووردبريس («ظهرت المقالة أولاً على…» بلغاته) وعلامة القطع
+export const tidy = t => String(t || '').replace(/\s*(L[’'ʼ]article\s[\s\S]*?est apparu|The post\s[\s\S]*?appeared first|ظهرت المقالة|ظهر أولا)[\s\S]*$/, '').replace(/\s*\[(…|\.\.\.)\]/g, '…').trim();
 // البلد الذي يتحدث عنه الخبر: أول ما يطابق العنوان، ثم النص، ثم بلد المصدر
 const countryOf = (title, text, home) => [title, text].map(s => Object.keys(COUNTRY).find(cc => COUNTRY[cc].test(s))).find(Boolean) || home;
 
 export function parseFeed(xml, [source, , home, general, offset], now) {
   return [...xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)].flatMap(([x]) => {
     const tag = t => x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] || '';
-    const title = strip(tag('title')), text = whole(paras(tag('description')).replace(/(The post|ظهرت المقالة|ظهر أولا)[\s\S]*$/, '').trim());
+    const title = strip(tag('title')), text = whole(tidy(paras(tag('description'))));
     const when = strip(tag('pubDate') || tag('publication_time')), date = new Date(offset && !/GMT|[+-]\d{2}:?\d{2}$/.test(when) ? `${when} GMT${offset.replace(':', '')}` : when);
     const all = `${title} ${text}`, category_ = strip(tag('category'));
     if (!title || !(+date) || now - date > 72 * 36e5 || OTHER.test(all) || !(general ? SURE.test(all) || (/رياض/.test(category_) && FOOT.test(all)) : FOOT.test(all))) return [];

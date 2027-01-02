@@ -12,7 +12,7 @@ import { unvideo, empty as hollow, status, dedupe, enricher, standings } from '.
 import { arabicNames as squadNames, squads as nationalSquads, mergePros, nameKey, clubKey } from './pros.mjs';
 import { official } from './official.mjs';
 import { updateRounds, arabMatches, mergeTables } from './fixtures.mjs';
-import { feedNews } from './feeds.mjs';
+import { feedNews, tidy } from './feeds.mjs';
 import { illustrate, gallery as fillGallery, latin as plainName, LIC, VERSION } from './images.mjs';
 import { identify, enrich as enrichPhotos, shelf, clubNames } from './library.mjs';
 import { NAT as NATS_AR } from '../site/nats.js';
@@ -399,6 +399,7 @@ list.sort((a, b) => b.date.localeCompare(a.date));
 // لا عنوان يعد بفيديو غير موجود، ولا الخبر نفسه مرتين، ولا صفحة «أين تشاهد» بلا خبر
 // الملخص الذي صار له تقرير كامل لا يظهر بجانبه
 { const covered = new Set(list.flatMap(n => n.covers || [])); list = list.filter(n => !(n.feed && covered.has(String(n.id).slice(2)))); for (const n of list) delete n.covers; }
+for (const n of list) if (n.feed) n.text = tidy(n.text); // والمحفوظ من قبل أيضاً
 for (const n of list) { if (n.feed) n.sources = n.sources.map(x => ({ ...x })); if (!n.video) n.title = unvideo(n.title); }
 { const all = list.length; let twins; list = list.filter(n => !hollow(n)); const thin = all - list.length; [list, twins] = dedupe(list); console.log(`أخبار مكررة دُمجت: ${twins} | بلا محتوى: ${thin}`); }
 await save('players.json', store);
