@@ -2,7 +2,7 @@
 //  1) التجميع: نقرأ عناوين وملخصات RSS، ويدمج النموذج ما يخص الحدث نفسه ويستخرج الوقائع والتضارب.
 //  2) التحرير: يكتب تقريراً مستقلاً من الوقائع وبيانات الموقع فقط، دون أن يرى نص المصادر.
 //  3) التدقيق: قراءة ثانية تبحث عن أي معلومة لا سند لها.
-// يُنشر تلقائياً الرسمي والمؤكد من أكثر من مصدر إن سلم من كل تنبيه (scripts/tiers.mjs)، والباقي مسودة للمراجعة.
+// يُنشر تلقائياً كل تقرير سلم من التنبيهات (scripts/tiers.mjs) موسوماً بدرجته. يبقى مسودة ما رصده التدقيق والخبر الحساس غير المؤكد.
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { LABELS, gh, issues, format, hasRepo } from './issues.mjs';
@@ -16,6 +16,7 @@ const DATA = process.env.DATA_DIR || new URL('../site/data', import.meta.url).pa
 const now = new Date(), HOUR = 36e5, PER_RUN = { ma: 3, arab: 2, world: 2, moment: 1, fans: 1, league: 4, reports: 2, tactics: 1 }, QUEUE_MAX = 40;
 const CFG = JSON.parse(await readFile(new URL('../config/newsroom.json', import.meta.url), 'utf8'));
 const FALLBACK = 'gemini-flash-lite-latest';
+const OPENAI = process.env.OPENAI_API_KEY, OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-5-mini';
 const load = async (f, d) => { try { return JSON.parse(await readFile(`${DATA}/${f}`, 'utf8')); } catch { return d; } };
 const norm = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const hash = s => createHash('sha1').update(s).digest('hex').slice(0, 12);
@@ -43,7 +44,7 @@ function parseRss(xml, source) {
     let title = strip(tag('title')); const src = source || strip(tag('source'));
     if (!source && src && title.endsWith(` - ${src}`)) title = title.slice(0, -src.length - 3);
     const link = strip(tag('link')) || strip(tag('guid')), d = new Date(strip(tag('pubDate')));
-    return { title, link, src, date: +d, summary: source ? strip(tag('description')).slice(0, 300) : '' };
+    return { title, link, src, date: +d, summary: source ? strip(tag('description')).slice(0, 900) : '' };
   }).filter(i => i.title && i.date && /^https?:/.test(i.link) && now - i.date < 36 * HOUR && !off(i.title) && (!/skysports\.com/.test(i.link) || /football/.test(i.link)));
 }
 async function collect(players, seen) {
@@ -72,7 +73,20 @@ async function collect(players, seen) {
 // ---------- النموذج ----------
 let model = MODEL;
 class Quota extends Error {}
+async function openai(system, input) {
+  const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(240000),
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${OPENAI}` },
+    body: JSON.stringify({ model: OPENAI_MODEL, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(input) }] }) });
+  if (!r.ok) { const m = `OpenAI ${OPENAI_MODEL}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`; throw r.status === 429 || r.status >= 500 ? new Quota(m) : new Error(m); }
+  return JSON.parse((await r.json()).choices[0].message.content);
+}
+// Gemini أولاً (مجاني). إن ازدحم أو غاب مفتاحه واصلنا بـ ChatGPT إن وُضع مفتاحه
 async function ai(system, input) {
+  if (!KEY) return openai(system, input);
+  try { return await gemini(system, input); }
+  catch (e) { if (!OPENAI || !(e instanceof Quota)) throw e; console.log(`::warning::${e.message.slice(0, 120)}، نواصل بـ ChatGPT`); return openai(system, input); }
+}
+async function gemini(system, input) {
   for (let i = 0; ; i++) {
     let r;
     try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: AbortSignal.timeout(240000),
@@ -96,7 +110,7 @@ section تساوي "ma" إن كان الخبر عن لاعب مغربي أو ا�
 const WRITE = `أنت محرر في موقع رياضي عربي. اكتب تقريراً صحفياً عربياً أصلياً من الوقائع (facts) وبيانات الموقع (context) فقط، بأسلوب احترافي ومشوق.
 البناء: مقدمة تلخص الحدث، ثم أقسام يبدأ كل منها بسطر عنوان على الصورة "## العنوان" حسب ما تسمح به المادة: تفاصيل الحدث، خلفية وأرقام، وقسم «ما هو مؤكد وما ليس مؤكداً» فقط إن كان في المادة شيء غير مؤكد أو متضارب. لا قسم يعيد ما قيل.
 قواعد: استعمل كل الوقائع والبيانات ذات الصلة ولا تحذف منها. لا تخترع أي رقم أو تاريخ أو اسم أو تصريح أو خلفية من ذاكرتك. لا حشو ولا تكرار لإطالة النص: طوله بقدر مادته، ولا تكتب قسماً لا مادة له.
-ما في conflicts يُذكر بروايتيه. ما هو إشاعة أو غير مؤكد يُكتب بصيغته ويُنسب إلى مصدره. لا علامات تنصيص لتصريحات. لا مبالغة. لا روابط ولا قائمة مصادر (تضاف آلياً).
+ما في conflicts يُذكر بروايتيه. ما هو إشاعة أو غير مؤكد يُكتب بصيغته وينسب إلى «تقارير صحفية». لا تذكر أسماء الصحف والمواقع. لا علامات تنصيص لتصريحات. لا مبالغة. لا روابط ولا قائمة مصادر (تضاف آلياً).
 العنوان جذاب ودقيق وأقل من 90 حرفاً. لا Markdown غير عناوين "## ". الأرقام بالأرقام 0-9.
 إن وصلك previous مع fix فأعد كتابته بعد حذف كل ما ذُكر في fix.
 أجب بـ JSON: {"title":"...","body":"..."}`;
@@ -129,7 +143,7 @@ function warnings(text, story, items, ctx) {
 }
 
 async function main() {
-  if (!KEY) return console.log('::warning::لا يوجد مفتاح GEMINI_API_KEY في أسرار المستودع، فلم تُكتب أي مسودة.');
+  if (!KEY && !OPENAI) return console.log('::warning::لا يوجد مفتاح GEMINI_API_KEY في أسرار المستودع، فلم تُكتب أي مسودة.');
   if (!hasRepo) throw new Error('يلزم GITHUB_REPOSITORY و GITHUB_TOKEN');
   const players = (await load('players.json', { players: [] })).players, matches = (await load('matches.json', { events: [] })).events;
   const articles = (await load('articles.json', { list: [] })).list;

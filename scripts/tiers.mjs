@@ -10,4 +10,4 @@ export function tier({ sources, official = [], status, conflicts = [], titles = 
   if (status === 'unconfirmed' || conflicts.length || HEDGE.test(titles)) return 'unconfirmed';
   return names.size > 1 ? 'multi' : 'single';
 }
-export const autoOk = ({ tier, warnings, text }) => (tier === 'official' || tier === 'multi') && !warnings.length && !SENSITIVE.test(text);
+export const autoOk = ({ tier, warnings, text }) => !warnings.length && (tier === 'official' || tier === 'multi' || !SENSITIVE.test(text));
