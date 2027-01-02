@@ -1,0 +1,16 @@
+{
+  "autoPublish": true,
+  "maxPerRun": 6,
+  "disabledSources": [],
+  "officialSources": ["UEFA", "FIFA", "CAF", "AFC"],
+  "extraFeeds": [
+    ["The Guardian", "https://www.theguardian.com/football/rss"],
+    ["ESPN", "https://www.espn.com/espn/rss/soccer/news"],
+    ["Kicker", "https://newsfeed.kicker.de/news/fussball"],
+    ["Gazzetta dello Sport", "https://www.gazzetta.it/rss/calcio.xml"],
+    ["AS", "https://feeds.as.com/mrss-s/pages/as/site/as.com/section/futbol/portada/"],
+    ["Mundo Deportivo", "https://www.mundodeportivo.com/rss/futbol.xml"],
+    ["RMC Sport", "https://rmcsport.bfmtv.com/rss/football/"],
+    ["UEFA", "https://www.uefa.com/rssfeed/news/rss.xml"]
+  ]
+}

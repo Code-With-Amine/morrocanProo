@@ -284,11 +284,11 @@ async function findPhotos(list) {
 async function published(players, old) {
   if (!hasRepo) return old;
   try {
-    const list = await issues(`state=closed&labels=${encodeURIComponent(LABELS.live)}&sort=created&direction=desc`, 4);
+    const list = await issues(`state=all&labels=${encodeURIComponent(LABELS.live)}&sort=created&direction=desc`, 4);
     await findPhotos(list.map(i => i.meta.player || i.meta.person));
     return list.map(({ number, title, text, meta, closed_at }) => {
       const link = /^https:\/\/\S+$/.test(meta.photo || '') ? meta.photo : null, f = link ? null : meta.photo || photos[meta.player] || photos[meta.person];
-      return { id: number, title, text, nat: meta.nat || null, date: meta.publishedAt || closed_at, section: meta.section in SECTIONS ? meta.section : 'world', league: meta.league || null, video: /^[\w-]{11}$/.test(meta.video || '') ? meta.video : null, cat: meta.category || 'general', hot: !!meta.urgent, reviewed: !!meta.publishedAt,
+      return { id: number, title, text, ...(meta.report && { report: true, tier: meta.tier, covers: meta.ids || [] }), nat: meta.nat || null, date: meta.publishedAt || closed_at, section: meta.section in SECTIONS ? meta.section : 'world', league: meta.league || null, video: /^[\w-]{11}$/.test(meta.video || '') ? meta.video : null, cat: meta.category || 'general', hot: !!meta.urgent, reviewed: !!meta.publishedAt,
         player: meta.player || null, playerAr: meta.player ? ar(meta.player) : null, sources: (meta.sources || []).map(x => ({ name: x.name, url: x.url })), pic: f ? { f } : null, img: link, age: meta.age || null, club: meta.club || null };
     }).sort((a, b) => b.date.localeCompare(a.date));
   } catch (e) { problems.push(`articles: ${e.message}`); return old; }
@@ -397,6 +397,8 @@ const current = new Set(list.map(n => n.id));
 list.push(...before.filter(a => a.auto && !current.has(a.id)).slice(0, 1500));
 list.sort((a, b) => b.date.localeCompare(a.date));
 // لا عنوان يعد بفيديو غير موجود، ولا الخبر نفسه مرتين، ولا صفحة «أين تشاهد» بلا خبر
+// الملخص الذي صار له تقرير كامل لا يظهر بجانبه
+{ const covered = new Set(list.flatMap(n => n.covers || [])); list = list.filter(n => !(n.feed && covered.has(String(n.id).slice(2)))); for (const n of list) delete n.covers; }
 for (const n of list) { if (n.feed) n.sources = n.sources.map(x => ({ ...x })); if (!n.video) n.title = unvideo(n.title); }
 { const all = list.length; let twins; list = list.filter(n => !hollow(n)); const thin = all - list.length; [list, twins] = dedupe(list); console.log(`أخبار مكررة دُمجت: ${twins} | بلا محتوى: ${thin}`); }
 await save('players.json', store);

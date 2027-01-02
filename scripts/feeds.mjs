@@ -2,7 +2,7 @@
 // لا نأخذ content:encoded لأنه نص المقال كله، وهو ملك ناشره
 import { createHash } from 'node:crypto';
 // [المصدر، الرابط، بلد المصدر، عام (ليس رياضياً فقط)، فرق التوقيت لمواعيد بلا منطقة]
-const FEEDS = [
+export const FEEDS = [
   ['هسبورت', 'https://www.hesport.com/feed', 'ma'], ['هسبريس رياضة', 'https://www.hespress.com/sport/feed', 'ma'],
   ['الشروق الرياضي', 'https://www.echoroukonline.com/sport/feed', 'dz'],
   ['موزاييك', 'https://www.mosaiquefm.net/ar/rss', 'tn', true], ['باب نات', 'https://www.babnet.net/feed.php', 'tn', true],

@@ -18,7 +18,7 @@ jobs:
       - name: استرجاع بيانات اللاعبين والمباريات
         run: |
           if git fetch --depth=1 origin gh-pages; then
-            for f in players matches; do
+            for f in players matches articles; do
               git show FETCH_HEAD:data/$f.json > site/data/$f.json || rm -f site/data/$f.json
             done
           fi

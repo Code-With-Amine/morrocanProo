@@ -49,7 +49,7 @@ async function fromSite(data) {
 }
 function panel({ news, messages = [], stats, visits, pending, approved, comments, live }) {
   app.innerHTML = `<p><button class="btn" data-out>خروج</button> <a class="btn" href="editor.html?key=new">✍️ مقال جديد بالمحرر</a> <a class="btn ghost" href="#content">آخر التعديلات</a> <a class="btn ghost" href="#live">YallahPro Live</a> <a class="btn ghost" href="#community">المجتمع والتوقعات</a> <a class="btn ghost" href="#satadmin">SAT GUIDE</a> <a class="btn ghost" href="#hubadmin">القيم والصفقات</a></p>
-<section id="content"></section>
+<section id="content"></section><div id="newsroom"></div>
 <form class="draft post" id="new"><h2>منشور سريع (قصير)</h2>
 <label>القسم<select name="section">${options(Object.fromEntries(Object.entries(SECTIONS).filter(([k]) => !['moment', 'reports'].includes(k))), 'ma')}</select></label>
 <label>العنوان<input type="text" name="title" required maxlength="200"></label><label>النص<textarea name="text" required></textarea></label>
@@ -76,10 +76,35 @@ ${review(pending, approved, comments)}
 <section id="live" class="yladmin"></section><section id="community"></section><section id="satadmin"></section><section id="hubadmin"></section>`;
   livePanel(app.querySelector('#live'), live);
   contentPanel(app.querySelector('#content'));
+  newsroomPanel(app.querySelector('#newsroom'));
   communityPanel(app.querySelector('#community'), send);
   satPanel(app.querySelector('#satadmin'), send);
   hubPanel(app.querySelector('#hubadmin'), send);
 }
+// غرفة الأخبار: تقارير الذكاء الاصطناعي ومسوداتها محفوظة في Issues المستودع (عمومية للقراءة)، والاعتماد على GitHub
+const REPO = 'Code-With-Amine/morrocanProo';
+const TIER = { official: 'رسمي ومؤكد', multi: 'مصادر متعددة', single: 'مصدر واحد', unconfirmed: 'غير مؤكد', rumour: 'إشاعة أو تكهن' };
+async function newsroomPanel(box) {
+  box.innerHTML = '<h2>غرفة الأخبار</h2><p class="note">جارٍ التحميل…</p>';
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/issues?state=all&per_page=60&sort=created&direction=desc`);
+    if (!r.ok) throw new Error(r.status === 403 ? 'GitHub يحد عدد الطلبات، حاول بعد ساعة.' : `تعذر الاتصال بـ GitHub (${r.status}).`);
+    const own = ['github-actions[bot]', REPO.split('/')[0]];
+    const list = (await r.json()).filter(i => !i.pull_request && own.includes(i.user?.login)).map(i => {
+      let meta = {}; try { meta = JSON.parse(/<!--meta ([\s\S]*?)-->/.exec(i.body || '')?.[1] || '{}'); } catch { /* بيانات تالفة */ }
+      const names = i.labels.map(l => l.name);
+      return { n: i.number, title: i.title, url: i.html_url, meta, text: String(i.body || '').split('<!--meta')[0].trim(), live: names.includes('منشور'), draft: i.state === 'open' && names.includes('مسودة') };
+    });
+    const link = (u, t) => /^https?:\/\//.test(u || '') ? `<a class="link" href="${esc(u)}" target="_blank" rel="noopener nofollow">${t}</a>` : t;
+    const card = x => `<div class="draft"><b>${esc(x.title)}</b><small>${TIER[x.meta.tier] || 'دون تصنيف'}، ${new Set((x.meta.sources || []).map(s => s.name)).size} مصدر</small>
+${x.meta.warnings?.length ? `<p class="note">تنبيهات: ${x.meta.warnings.map(esc).join('، ')}</p>` : ''}${x.meta.conflicts?.length ? `<p class="note">تضارب: ${x.meta.conflicts.map(esc).join('، ')}</p>` : ''}
+<details><summary>النص والمصادر</summary>${x.text.split(/\n{2,}/).map(p => `<p>${esc(p.replace(/^## /, ''))}</p>`).join('')}<ul>${(x.meta.sources || []).map(s => `<li>${link(s.url, esc(`${s.name}: ${s.title || ''}`))}</li>`).join('')}</ul></details>
+<div class="row">${x.live ? `<a class="btn ghost" href="editor.html?key=a:${x.n}">تعديل</a>` : ''}<a class="btn ${x.live ? 'ghost' : ''}" href="${esc(x.url)}" target="_blank" rel="noopener">${x.live ? 'إيقاف النشر على GitHub' : 'اعتماد أو رفض على GitHub'}</a></div></div>`;
+    const drafts = list.filter(x => x.draft), live = list.filter(x => x.live).slice(0, 15);
+    box.innerHTML = `<h2>غرفة الأخبار: بانتظار مراجعتك (${drafts.length})</h2><p class="note">للنشر: افتح المسودة على GitHub وأضف الوسم «منشور». للرفض: أغلقها. التحكم في النشر التلقائي والمصادر: ${link(`https://github.com/${REPO}/edit/main/config/newsroom.json`, 'ملف الإعدادات')} (autoPublish و disabledSources و extraFeeds).</p>${drafts.map(card).join('') || '<p class="empty">لا مسودات.</p>'}<h2>آخر ما نُشر</h2>${live.map(card).join('') || '<p class="empty">لا شيء بعد.</p>'}`;
+  } catch (e) { box.innerHTML = `<h2>غرفة الأخبار</h2><p class="empty">${esc(e.message)}</p>`; }
+}
+
 // آخر ما عُدّل بالمحرر: منشور أو مسودة
 async function contentPanel(box) {
   box.innerHTML = '<h2>المحرر: آخر التعديلات</h2><p class="empty">جارٍ التحميل…</p>';

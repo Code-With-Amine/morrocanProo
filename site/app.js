@@ -208,6 +208,8 @@ const mine = n => `data-a="${esc(n.id)}"`;
 const stamp = n => { const k = { official: 'رسمي', rumour: 'شائعة غير مؤكدة', expect: 'توقعات' }[n.st]; return k ? `<span class="tag st-${n.st}">${k}</span>` : ''; };
 const href = n => `#/story/${encodeURIComponent(n.id)}`;
 const lead = t => { const p = String(t || '').split(/\n+/)[0]; return p.length > 180 ? `${p.slice(0, 180).replace(/\s+\S*$/, '')}…` : p; };
+// درجة التحقق من تقارير غرفة الأخبار (scripts/tiers.mjs)
+const TIER = { official: 'رسمي ومؤكد', multi: 'مؤكد من مصادر متعددة', single: 'تقرير من مصدر واحد', unconfirmed: 'أنباء غير مؤكدة', rumour: 'إشاعة أو تكهن' };
 // سؤال يفتح النقاش أسفل كل خبر
 const ASK = { transfer: 'هل ترى هذا الانتقال خطوة صحيحة؟', goal: 'كيف تقيّم هذا الأداء؟', injury: 'كم ترى أثر هذا الغياب على الفريق؟', quote: 'هل توافق على هذا الرأي؟', general: 'ما رأيك في هذا الخبر؟' };
 function story(n, short) {
@@ -467,13 +469,13 @@ ${list.length < 5 && stars.length ? `<h2>أبرز المحترفين ${esc(NAT[w
     const r = related(n, S.all), more = (title, l) => l.length ? `<section class="block"><div class="head"><h2>${title}</h2></div><div class="grid">${l.map(x => ncard(x)).join('')}</div></section>` : '';
     // من في الصورة وسنتها ومصورها، ورابط الرخصة كما تشترط رخص المشاع الإبداعي
     const credit = p => `<figcaption>${[p.who && `<bdi>${esc(p.who)}</bdi>${p.y ? `، ${p.y}` : ''}`, p.place && 'صورة للملعب من الأرشيف', kindName(p.k), p.by && `تصوير <bdi>${esc(p.by)}</bdi>`].filter(Boolean).map(t => `${t}. `).join('')}<a class="link" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.f.replace(/ /g, '_'))}" target="_blank" rel="noopener">${p.lic ? `ويكيميديا كومنز، رخصة <bdi>${esc(p.lic)}</bdi>` : 'ويكيميديا كومنز (المؤلف والرخصة)'}</a>${p.q ? ` <a class="link" href="#/photos/${p.q}">صور أخرى له</a>` : ''}</figcaption>`;
-    return `<article class="story"><span class="tag">${tag(n)}</span>${stamp(n)}<h1>${esc(n.title)}</h1><div class="by"><time datetime="${esc(n.date)}">${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</time>${n.sources?.length ? `<span>المصدر: ${esc(n.sources[0].name)}</span>` : ''}${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
+    return `<article class="story"><span class="tag">${tag(n)}</span>${stamp(n)}${TIER[n.tier] ? `<span class="tier t-${n.tier}">${TIER[n.tier]}</span>` : ''}<h1>${esc(n.title)}</h1><div class="by"><time datetime="${esc(n.date)}">${D.format(new Date(n.date))}، ${T.format(new Date(n.date))}</time>${n.sources?.length ? `<span>المصدر: ${esc(n.sources[0].name)}</span>` : ''}${n.playerAr ? `<span class="chip">${esc(n.playerAr)}</span>` : ''}</div>
 ${shareBar(n)}${storyLike(n.id)}
 ${cms?.noCover ? '' : cms?.cover ? `<figure><img src="${url(cms.cover)}" alt="${esc(cms.caption || n.title)}" referrerpolicy="no-referrer">${cms.caption || cms.credit ? `<figcaption>${esc([cms.caption, cms.credit].filter(Boolean).join('. '))}</figcaption>` : ''}</figure>` : /^[\w-]{11}$/.test(n.video || '') ? media(n) : n.img ? `<figure><img src="${url(n.img)}" alt="${esc(n.title)}" referrerpolicy="no-referrer"></figure>` : n.pic?.f ? `<figure><img class="pic" ${mine(n)} src="${esc(file(n.pic.f, 960))}" alt="${esc(n.pic.who || n.title)}" referrerpolicy="no-referrer">${credit(n.pic)}</figure>` : `<figure><img class="pic" src="${esc(scene(n, 960))}" alt=""><figcaption>${sceneCredit(n)}</figcaption></figure>`}
 ${cms ? `${cms.body}${/^https:\/\//.test(cms.sourceUrl || '') ? `<p class="note"><a class="link" href="${esc(cms.sourceUrl)}" target="_blank" rel="noopener nofollow">رابط المصدر الأصلي</a></p>` : ''}` : paragraphs(n.text)}${n.also ? `<p>وأورد ${esc(n.also.src)}: ${esc(n.also.text)}</p>` : ''}
 ${!n.cms && n.ctx?.length ? `<section class="ctx"><h2>خلفية الخبر وأرقامه</h2>${n.ctx.map(p => `<p>${esc(p)}</p>`).join('')}<p class="note">أرقام يوم ${D.format(new Date(n.ctxAt || n.date))}، من بيانات الموقع (ESPN وكووورة ومواقع الروابط الرسمية وويكيبيديا).</p></section>` : ''}
 <div class="ad-slot" data-ad="story-end" hidden></div>
-${n.sources?.length ? `<h2>المصادر</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}${/^https?:\/\//.test(x.url || '') ? `: <a class="link" href="${esc(x.url)}" target="_blank" rel="noopener nofollow">الخبر كاملاً في موقع المصدر</a>` : ''}</li>`).join('')}</ul>` : ''}</article>
+${n.sources?.length ? `<h2>المصادر والمراجع</h2><ul>${n.sources.map(x => `<li>${esc(x.name)}${/^https?:\/\//.test(x.url || '') ? `: <a class="link" href="${esc(x.url)}" target="_blank" rel="noopener nofollow">${n.report ? 'المرجع الأصلي' : 'الخبر كاملاً في موقع المصدر'}</a>` : ''}</li>`).join('')}</ul>` : ''}</article>
 <p class="askme">${ASK[n.cat] || ASK.general} <span>اكتب رأيك في التعليقات.</span></p>${more(r.name ? `المزيد عن ${esc(r.name)}` : '', r.same)}${more('أخبار ذات صلة', r.near)}${commentsBox(`story:${n.id}`)}`;
   },
   search() {
